@@ -16,6 +16,19 @@ export default async function handler(req, res) {
   const fromCron = /vercel-cron/i.test(String(req.headers['user-agent'] || ''));
   const admin = isAdmin(req);
   if (!fromCron && !admin) return res.status(401).json({ error: 'Not authorized' });
+  // Daily follow-ups for spin-wheel winners who haven't bought (lib/nurture.js). Cron: /api/nightly?job=nurture
+  // Admin: add &dry=1 to see who would get what without sending.
+  if (req.query.job === 'nurture') {
+    try {
+      const { runNurture } = await import('../lib/nurture.js');
+      const out = await runNurture({ dryRun: admin && req.query.dry === '1' });
+      await logEvent('nurture_run', { checked: out.checked, sent: out.sent.length, skipped: out.skipped });
+      return res.json(out);
+    } catch (e) {
+      await logEvent('nurture_failed', { step: 'run', error: String(e.message || e).slice(0, 300) });
+      return res.status(500).json({ error: String(e.message || e) });
+    }
+  }
   const force = admin && req.query.force === '1';
   const to = admin && req.query.to ? [String(req.query.to)] : [SUPPORT_EMAIL, 'will@getbitebook.com'];
   try {
