@@ -43,7 +43,11 @@ async function route(req, res) {
     const { EVENTS } = await import('../lib/config.js');
     const p = rows[0];
     const ev = p && EVENTS[p.event];
-    const dest = ev ? `/spin/${ev.slug}/${p.city}/checkout?offer=${encodeURIComponent(id)}&src=nurture-${step}#buy` : '/spin';
+    // Keep the ad that first brought this person in (spins.source, e.g. fb|a<ad id>|c<campaign id>) so a sale
+    // made from a follow-up still counts for that ad: src=nurture-em1-fb|a123|c456
+    const orig = p ? ((await q('SELECT source FROM spins WHERE passport = $1 LIMIT 1', [id]).catch(() => []))[0]?.source || '') : '';
+    const src = `nurture-${step}${orig ? `-${String(orig).replace(/[^\w|.:-]/g, '').slice(0, 50)}` : ''}`;
+    const dest = ev ? `/spin/${ev.slug}/${p.city}/checkout?offer=${encodeURIComponent(id)}&src=${encodeURIComponent(src)}#buy` : '/spin';
     res.setHeader('Cache-Control', 'no-store');
     return res.redirect(302, dest);
   }
