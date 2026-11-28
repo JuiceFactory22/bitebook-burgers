@@ -34,6 +34,30 @@ async function route(req, res) {
   const op = String(req.query.op || 'page');
   if (op === 'webhook') return webhook(req, res);
   if (op === 'reserve') return reserve(req, res);
+  if (op === 'go') {
+    // Short link in follow-up texts: /c/<free coupon id>?s=<step> -> that city's spin-winner checkout
+    const { query: q } = await import('../lib/db.js');
+    const id = String(req.query.id || '').slice(0, 80);
+    const step = String(req.query.s || 'sms').replace(/[^\w-]/g, '').slice(0, 20);
+    const rows = id ? await q(`SELECT city, event FROM passports WHERE id = $1 AND source = 'free' LIMIT 1`, [id]).catch(() => []) : [];
+    const { EVENTS } = await import('../lib/config.js');
+    const p = rows[0];
+    const ev = p && EVENTS[p.event];
+    const dest = ev ? `/spin/${ev.slug}/${p.city}/checkout?offer=${encodeURIComponent(id)}&src=nurture-${step}#buy` : '/spin';
+    res.setHeader('Cache-Control', 'no-store');
+    return res.redirect(302, dest);
+  }
+  if (op === 'unsub') {
+    // Unsubscribe link in follow-up emails (lib/nurture.js): ?p=<coupon id>&t=<signature>. POST = mail apps' one-click.
+    const { unsubscribe } = await import('../lib/nurture.js');
+    const ok = await unsubscribe(req.query.p, req.query.t);
+    if (req.method === 'POST') return res.status(ok ? 200 : 400).end();
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    const msg = ok
+      ? ['You’re unsubscribed', 'You won’t get BiteBook marketing emails anymore. Any coupon or passport you have still works.']
+      : ['That link didn’t work', 'Reply to any BiteBook email with “unsubscribe” and we’ll take care of it.'];
+    return res.status(ok ? 200 : 400).send(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:Helvetica,Arial,sans-serif;background:#FBF4E4;color:#1F1A15;padding:40px 20px;text-align:center"><h1 style="font-size:24px">${msg[0]}</h1><p>${msg[1]}</p></body>`);
+  }
   if (op === 'checkout' || op === 'notify' || op === 'spin') {
     // Body parsing is off for this function, so read the small JSON body here
     if (req.method === 'POST' && (req.body === undefined || typeof req.body !== 'object')) {
