@@ -32,6 +32,15 @@ export default async function handler(req, res) {
 
 async function route(req, res) {
   const op = String(req.query.op || 'page');
+  if (op === 'price') {
+    // Today's passport price for static pages (their buttons fill it in), so no page ever shows an old price
+    const { EVENTS } = await import('../lib/config.js');
+    const ev = EVENTS[String(req.query.event || 'wings')];
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=60');
+    if (!ev || !ev.priceCents) return res.status(404).json({ error: 'unknown event' });
+    const c = ev.priceCents;
+    return res.status(200).json({ cents: c, display: `$${(c / 100).toFixed(c % 100 ? 2 : 0)}` });
+  }
   if (op === 'webhook') return webhook(req, res);
   if (op === 'reserve') return reserve(req, res);
   if (op === 'go') {
