@@ -20,12 +20,17 @@ export default async function handler(req, res) {
   // Admin: add &dry=1 to see who would get what without sending.
   if (req.query.job === 'nurture') {
     try {
-      const { runNurture } = await import('../lib/nurture.js');
-      const out = await runNurture({ dryRun: admin && req.query.dry === '1' });
-      await logEvent('nurture_run', { checked: out.checked, sent: out.sent.length, skipped: out.skipped });
+      const { runNurture, reportRun } = await import('../lib/nurture.js');
+      const dry = admin && req.query.dry === '1';
+      const out = await runNurture({ dryRun: dry });
+      await logEvent('nurture_run', { checked: out.checked, due: out.due, sent: out.sent.length, remaining: out.remaining, timedOut: out.timedOut, ms: out.ms });
+      if (!dry) await reportRun(out).catch((e) => logEvent('nurture_failed', { step: 'report', error: String(e.message || e).slice(0, 300) }));
       return res.json(out);
     } catch (e) {
       await logEvent('nurture_failed', { step: 'run', error: String(e.message || e).slice(0, 300) });
+      // A crashed run must not be silent
+      const { sendTeamAlert } = await import('../lib/email.js');
+      await sendTeamAlert({ subject: 'BiteBook follow-ups: the daily run FAILED', html: `<p>The follow-up run crashed before sending:</p><pre>${esc(String(e.message || e).slice(0, 600))}</pre>` }).catch(() => {});
       return res.status(500).json({ error: String(e.message || e) });
     }
   }
@@ -51,6 +56,26 @@ export default async function handler(req, res) {
       (SELECT count(*) FROM events WHERE kind = 'reserve_visit' AND at > now() - interval '24 hours') AS visits,
       (SELECT count(*) FROM events WHERE kind = 'reserve_started' AND at > now() - interval '24 hours') AS started,
       (SELECT count(*) FROM events WHERE kind = 'signup_notify' AND at > now() - interval '24 hours') AS submitted`))[0] || {};
+    // Follow-ups to spin winners (lib/nurture.js): what went out in the last 24h, and whether the daily run finished
+    const followups = { rows: [], lastRun: null, lastFail: null, sales: 0 };
+    try {
+      followups.rows = await query(`SELECT step, count(*) FILTER (WHERE result IN ('sent','ok')) AS ok,
+          count(*) FILTER (WHERE result LIKE 'error%') AS failed
+        FROM nurture_sends WHERE sent_at > now() - interval '24 hours' GROUP BY step ORDER BY step`);
+      followups.lastRun = (await query(`SELECT at FROM events WHERE kind = 'nurture_run' ORDER BY at DESC LIMIT 1`))[0] || null;
+      followups.lastFail = (await query(`SELECT at, detail FROM events WHERE kind = 'nurture_failed' AND at > now() - interval '24 hours' ORDER BY at DESC LIMIT 1`))[0] || null;
+      followups.sales = Number((await query(`SELECT count(*) AS n FROM checkouts WHERE status = 'paid' AND is_test = 0 AND source LIKE 'nurture-%' AND completed_at > now() - interval '24 hours'`))[0]?.n || 0);
+    } catch (e) { followups.error = String(e.message || e).slice(0, 160); }
+    const fuLine = (() => {
+      const label = { em1: 'email 1', sms1: 'text 1', em2: 'email 2', sms2: 'text 2' };
+      const parts = followups.rows.map((r) => `${label[r.step] || r.step}: ${Number(r.ok)}${Number(r.failed) ? ` (<span style="color:#C8371D">${Number(r.failed)} failed</span>)` : ''}`);
+      const ranAgo = followups.lastRun ? (Date.now() - new Date(followups.lastRun.at).getTime()) / 3600000 : null;
+      const runNote = ranAgo === null ? '<span style="color:#C8371D">The daily run has never finished.</span>'
+        : ranAgo > 26 ? `<span style="color:#C8371D">The daily run hasn't finished in ${Math.round(ranAgo)} hours.</span>`
+        : `Last run finished ${Math.round(ranAgo)}h ago.`;
+      const err = followups.lastFail ? ` <span style="color:#C8371D">Error: ${esc(String((() => { try { return JSON.parse(followups.lastFail.detail || '{}').error; } catch { return ''; } })() || '').slice(0, 120))}</span>` : '';
+      return `<b>Follow-ups to spin winners (last 24h):</b> ${parts.length ? parts.join(' · ') : 'none sent'} · ${followups.sales} passport${followups.sales === 1 ? '' : 's'} bought from a follow-up link<br>${runNote}${err}${followups.error ? ` <span style="color:#C8371D">(couldn't read: ${esc(followups.error)})</span>` : ''}`;
+    })();
     const tMap = Object.fromEntries(today.map((r) => [r.restaurant_id, Number(r.n)]));
     const aMap = Object.fromEntries(total.map((r) => [r.restaurant_id, Number(r.n)]));
     const todayTotal = today.reduce((s, r) => s + Number(r.n), 0);
@@ -81,7 +106,8 @@ export default async function handler(req, res) {
 <b>${books.new24}</b> new books sold in the last 24 hours · <b>${books.total}</b> total${Number(books.unsent) ? ` · <span style="color:#C8371D"><b>${books.unsent}</b> orders not yet emailed</span>` : ''}
 </div>
 ${cityBlocks}
-<div style="margin:18px 0 0;font-size:14px;line-height:1.6;border-top:1px solid #e6dcc6;padding-top:12px"><b>Restaurant sign-up page (last 24h):</b> ${Number(funnel.visits || 0)} visits · ${Number(funnel.started || 0)} started typing · ${Number(funnel.submitted || 0)} submitted</div>
+<div style="margin:18px 0 0;font-size:14px;line-height:1.6;border-top:1px solid #e6dcc6;padding-top:12px">${fuLine}</div>
+<div style="margin:12px 0 0;font-size:14px;line-height:1.6;border-top:1px solid #e6dcc6;padding-top:12px"><b>Restaurant sign-up page (last 24h):</b> ${Number(funnel.visits || 0)} visits · ${Number(funnel.started || 0)} started typing · ${Number(funnel.submitted || 0)} submitted</div>
 <p style="font-size:13px;color:#5E5246;margin:16px 0 0">Live numbers anytime in your dashboard. Undo accidental redemptions there too.</p>
 </div></td></tr></table></td></tr></table></body></html>`;
 
