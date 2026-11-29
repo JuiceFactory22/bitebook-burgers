@@ -15,10 +15,15 @@ function isAdmin(req) {
 export default async function handler(req, res) {
   const fromCron = /vercel-cron/i.test(String(req.headers['user-agent'] || ''));
   const admin = isAdmin(req);
-  if (!fromCron && !admin) return res.status(401).json({ error: 'Not authorized' });
+  if (!fromCron && !admin && req.query.job !== 'nurture') return res.status(401).json({ error: 'Not authorized' });
   // Daily follow-ups for spin-wheel winners who haven't bought (lib/nurture.js). Cron: /api/nightly?job=nurture
   // Admin: add &dry=1 to see who would get what without sending.
   if (req.query.job === 'nurture') {
+    // A separate key that can only start the follow-up run (it can't do anything else on the site)
+    const runKey = process.env.NURTURE_RUN_KEY || '';
+    const given = String(req.query.key || '');
+    const canRun = fromCron || admin || (runKey && given.length === runKey.length && timingSafeEqual(Buffer.from(given), Buffer.from(runKey)));
+    if (!canRun) return res.status(401).json({ error: 'Not authorized' });
     try {
       const { runNurture, reportRun } = await import('../lib/nurture.js');
       const dry = admin && req.query.dry === '1';
