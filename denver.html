@@ -287,7 +287,7 @@
           <li>10% of every sale feeds a local charity</li>
         </ul>
         <div class="city-btns">
-          <a class="btn tomato" href="/wings/denver">Get my passport · $25 <span class="go">→</span></a>
+          <a class="btn tomato" href="/wings/denver">Get my passport<span data-wing-price></span> <span class="go">→</span></a>
           <div class="cap-note">See every restaurant and deal on the next page. Not happy? Full refund.</div>
         </div>
       </div>
@@ -374,5 +374,11 @@
   document.addEventListener('click', () => dropdown.classList.remove('open'));
 </script>
 
+<script>
+// Fill in today's passport price (it drops on a schedule). If this fails the button just says "Get my passport".
+fetch('/api/shop?op=price&event=wings').then(function(r){return r.ok?r.json():null}).then(function(d){
+  if(!d||!d.display)return;document.querySelectorAll('[data-wing-price]').forEach(function(el){el.textContent=' · '+d.display});
+}).catch(function(){});
+</script>
 </body>
 </html>
