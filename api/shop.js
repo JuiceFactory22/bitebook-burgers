@@ -71,7 +71,7 @@ async function route(req, res) {
       : ['That link didn’t work', 'Reply to any BiteBook email with “unsubscribe” and we’ll take care of it.'];
     return res.status(ok ? 200 : 400).send(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:Helvetica,Arial,sans-serif;background:#FBF4E4;color:#1F1A15;padding:40px 20px;text-align:center"><h1 style="font-size:24px">${msg[0]}</h1><p>${msg[1]}</p></body>`);
   }
-  if (op === 'checkout' || op === 'notify' || op === 'spin') {
+  if (op === 'checkout' || op === 'notify' || op === 'spin' || op === 'visit') {
     // Body parsing is off for this function, so read the small JSON body here
     if (req.method === 'POST' && (req.body === undefined || typeof req.body !== 'object')) {
       let raw = '';
@@ -79,6 +79,11 @@ async function route(req, res) {
       try { req.body = raw ? JSON.parse(raw) : {}; } catch { req.body = {}; }
     }
     if (op === 'spin') return spin(req, res);
+    if (op === 'visit') {
+      // Visit measurement beacons from the buy and spin pages (lib/shop/visits.js)
+      const { recordVisit } = await import('../lib/shop/visits.js');
+      return recordVisit(req, res);
+    }
     return op === 'notify' ? notify(req, res) : checkout(req, res);
   }
   return pages(req, res);
