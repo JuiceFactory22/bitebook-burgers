@@ -41,6 +41,39 @@ async function route(req, res) {
     const c = ev.priceCents;
     return res.status(200).json({ cents: c, display: `$${(c / 100).toFixed(c % 100 ? 2 : 0)}` });
   }
+  // /img/p/<Drive file id>: a restaurant photo from the BiteBook Restaurant Photos sheet, at phone size (1200px).
+  // Fetched from Google once; the long CDN cache means visitors never wait on Drive. A new Main photo is a new file
+  // id, so it gets a new address and shows up right away.
+  if (op === 'photo') {
+    const f = String(req.query.f || '');
+    const tries = [];
+    if (f === 'u') {
+      const u = String(req.query.src || '');
+      try { if (['files.leadconnectorhq.com', 'assets.cdn.filesafe.space'].includes(new URL(u).hostname)) tries.push(u); } catch (_) {}
+    } else if (/^[A-Za-z0-9_-]{20,100}$/.test(f)) {
+      // the original file first (it keeps the phone's rotation info), then Google's resized copy as a backup
+      tries.push(`https://drive.google.com/uc?export=download&id=${f}`, `https://lh3.googleusercontent.com/d/${f}=w1200`);
+    }
+    for (const src of tries) {
+      try {
+        const r = await fetch(src, { redirect: 'follow', signal: AbortSignal.timeout(20000) });
+        const type = r.headers.get('content-type') || '';
+        if (!r.ok || !type.startsWith('image/')) continue;
+        let body = Buffer.from(await r.arrayBuffer()), outType = type;
+        try {
+          // turn phone photos upright and shrink to phone size (1200px wide, about 150 KB)
+          const sharp = (await import('sharp')).default;
+          body = await sharp(body).rotate().resize({ width: 1200, withoutEnlargement: true }).jpeg({ quality: 80, mozjpeg: true }).toBuffer();
+          outType = 'image/jpeg';
+        } catch (e) { console.error('photo resize:', e.message || e); }
+        res.setHeader('Content-Type', outType);
+        res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=31536000, stale-while-revalidate=604800');
+        return res.status(200).send(body);
+      } catch (_) { /* try the next source */ }
+    }
+    res.setHeader('Cache-Control', 'public, s-maxage=300');
+    return res.status(404).send('');
+  }
   if (op === 'webhook') return webhook(req, res);
   if (op === 'reserve') return reserve(req, res);
   if (op === 'go') {

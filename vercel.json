@@ -30,6 +30,10 @@
   ],
   "rewrites": [
     {
+      "source": "/img/p/:f",
+      "destination": "/api/shop?op=photo&f=:f"
+    },
+    {
       "source": "/reserve",
       "destination": "/api/shop?op=reserve"
     },
