@@ -8,6 +8,8 @@
 //   /api/admin?action=undo&token=XXXX    Undo an accidental redemption
 //   /api/admin?action=resend&order=ID    Re-send an order's passports
 //   /api/admin?action=alert-test         Post a test message to Slack #site-alerts
+//   /api/admin?action=nurture-preview&city=denver&step=em1|em2[&restaurant=wing spot][&to=you@x.com&send=1]
+//                                        See (or email yourself a [TEST] copy of) a spin-winner follow-up email
 import { timingSafeEqual } from 'node:crypto';
 import { query, initSchema, logEvent } from '../lib/db.js';
 import { createPassportsForOrder, undoRedemption, passportLabel } from '../lib/passports.js';
@@ -38,6 +40,17 @@ export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   try {
     switch (action) {
+      case 'nurture-preview': {
+        const { previewEmail } = await import('../lib/nurture.js');
+        const out = await previewEmail({
+          cityId: String(req.query.city || 'denver'), step: String(req.query.step || 'em1'),
+          restaurant: String(req.query.restaurant || ''), name: String(req.query.name || 'Sam'),
+          to: String(req.query.to || ''), send: req.query.send === '1',
+        });
+        if (req.query.send === '1') return res.json({ restaurant: out.restaurant, subject: out.subject, sent: out.sent });
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        return res.status(200).send(out.html);
+      }
       case 'alert-test': {
         const result = await slackPost('SLACK_ALERTS_WEBHOOK', ':white_check_mark: Test: #site-alerts is connected. Website problems will show up here.');
         return res.status(200).json({ alerts: result });
