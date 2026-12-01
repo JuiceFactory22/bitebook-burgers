@@ -7,6 +7,8 @@
     { "name": "The Barn South Broadway", "city": "denver", "deal": "1 lb of wings + a Howdy Lager for $10" },
     { "name": "Joe Willy's on Broadway", "city": "denver", "deal": "$2.50 off 6 wings, $3.50 off 12, $5 off 24" },
     { "name": "Two Lazy Dogs Bar and Grill", "city": "denver", "deal": "$2 off a pound of house-smoked wings" },
+    { "name": "Welton Street Cafe", "city": "denver", "deal": "Buy 1 order of wings, get 1 free" },
+    { "name": "Wild Corgi Pub", "city": "denver", "deal": "8 wings for $10" },
     { "name": "Broadway Brewhouse Downtown", "city": "nashville", "deal": "Buy 6 wings, get 6 free", "note": "Dine-in only. Limit 1 per group" },
     { "name": "Baqbone BBQ", "city": "nashville", "deal": "$5 off 12 wings" },
     { "name": "Lost in da Sauce", "city": "nashville", "deal": "Buy 6 wings, get 6 free" },
