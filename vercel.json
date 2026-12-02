@@ -129,7 +129,7 @@
       "maxDuration": 30
     },
     "api/nightly.js": {
-      "maxDuration": 60
+      "maxDuration": 300
     },
     "api/lineup.js": {
       "maxDuration": 10
