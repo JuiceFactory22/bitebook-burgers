@@ -34,6 +34,10 @@
       "destination": "/api/shop?op=photo&f=:f"
     },
     {
+      "source": "/img/offer/:city",
+      "destination": "/api/shop?op=offerpic&city=:city"
+    },
+    {
       "source": "/reserve",
       "destination": "/api/shop?op=reserve"
     },

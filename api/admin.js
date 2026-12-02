@@ -8,8 +8,8 @@
 //   /api/admin?action=undo&token=XXXX    Undo an accidental redemption
 //   /api/admin?action=resend&order=ID    Re-send an order's passports
 //   /api/admin?action=alert-test         Post a test message to Slack #site-alerts
-//   /api/admin?action=nurture-preview&city=denver&step=em1|em2[&restaurant=wing spot][&to=you@x.com&send=1]
-//                                        See (or email yourself a [TEST] copy of) a spin-winner follow-up email
+//   /api/admin?action=nurture-preview&city=denver&step=em1|em2|cpn|sms1|sms2|list[&restaurant=wing spot][&to=you@x.com or mobile&send=1]
+//                                        See (or send yourself a [TEST] copy of) a spin-winner follow-up email or text
 import { timingSafeEqual } from 'node:crypto';
 import { query, initSchema, logEvent } from '../lib/db.js';
 import { createPassportsForOrder, undoRedemption, passportLabel } from '../lib/passports.js';
@@ -47,6 +47,7 @@ export default async function handler(req, res) {
           restaurant: String(req.query.restaurant || ''), name: String(req.query.name || 'Sam'),
           to: String(req.query.to || ''), send: req.query.send === '1',
         });
+        if (out.text !== undefined) return res.json(out); // a text: its words, picture link and (with &send=1) the send result
         if (req.query.send === '1') return res.json({ restaurant: out.restaurant, subject: out.subject, sent: out.sent });
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         return res.status(200).send(out.html);
