@@ -18,7 +18,7 @@ export default async function handler(req, res) {
   if (!fromCron && !admin && req.query.job !== 'nurture' && req.query.job !== 'inbox') return res.status(401).json({ error: 'Not authorized' });
   // Daily follow-ups for spin-wheel winners who haven't bought (lib/nurture.js). Cron: /api/nightly?job=nurture
   // Admin: add &dry=1 to see who would get what without sending.
-  // Customer messages still unanswered after 6 business hours -> Slack (silent when there are none). Cron hourly,
+  // Customer messages still unanswered after 4 business hours -> Slack (silent when there are none). Cron hourly,
   // weekdays 9am-5pm Eastern. Admin: add &dry=1 to see what would post.
   if (req.query.job === 'inbox') {
     if (!fromCron && !admin) return res.status(401).json({ error: 'Not authorized' });
