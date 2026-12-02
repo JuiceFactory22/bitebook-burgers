@@ -97,7 +97,9 @@ async function route(req, res) {
     const b = typeof req.body === 'object' && req.body ? req.body : {};
     const phone = b.phone || b.contact?.phone || b.contact_phone || '';
     const body = b.message?.body || b.body || b.message_body || (typeof b.message === 'string' ? b.message : '') || '';
-    const result = await handleSmsReply({ cityId: String(req.query.city || ''), phone, body }).catch((e) => `error: ${e.message || e}`);
+    const name = b.full_name || [b.first_name, b.last_name].filter(Boolean).join(' ') || b.contact?.name || '';
+    const contactId = b.contact_id || b.contactId || b.contact?.id || '';
+    const result = await handleSmsReply({ cityId: String(req.query.city || ''), phone, body, name, contactId }).catch((e) => `error: ${e.message || e}`);
     return res.status(200).json({ ok: true, result: String(result).slice(0, 120) });
   }
   if (op === 'webhook') return webhook(req, res);
