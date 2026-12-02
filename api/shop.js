@@ -92,6 +92,19 @@ async function route(req, res) {
   }
   // A lead texted the city's customer line back (GHL workflow "Customer replied" -> Webhook, POST here with
   // ?city=<city>). Spin winners who got text 1 get the list + link once (lib/nurture.js handleSmsReply).
+  if (op === 'comment') {
+    // GHL "Instagram/Facebook - comment on a post" workflows (each city) -> Slack for a person to answer
+    const { handleComment } = await import('../lib/inbox.js');
+    const b = typeof req.body === 'object' && req.body ? req.body : {};
+    const result = await handleComment({
+      cityId: String(req.query.city || ''), platform: String(req.query.p || b.platform || ''),
+      body: b.comment || b.body || b.comment_body || b.message?.body || '',
+      name: b.full_name || [b.first_name, b.last_name].filter(Boolean).join(' ') || '',
+      contactId: b.contact_id || b.contactId || '', postUrl: b.post_url || b.postUrl || '',
+      keys: Object.keys(b),
+    }).catch((e) => `error: ${e.message || e}`);
+    return res.status(200).json({ ok: true, result: String(result).slice(0, 120) });
+  }
   if (op === 'smsreply') {
     const { handleSmsReply } = await import('../lib/nurture.js');
     const b = typeof req.body === 'object' && req.body ? req.body : {};
