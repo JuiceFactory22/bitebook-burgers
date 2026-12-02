@@ -116,10 +116,10 @@ async function route(req, res) {
     const orig = p ? ((await q('SELECT source FROM spins WHERE passport = $1 LIMIT 1', [id]).catch(() => []))[0]?.source || '') : '';
     const src = `nurture-${step}${orig ? `-${String(orig).replace(/[^\w|.:-]/g, '').slice(0, 50)}` : ''}`;
     // s=list (the reply to text 1): the city's coupon book page with every deal on a list and a map, checkout on the
-    // same page, at the spin-winner price. Every other step goes straight to the spin-winner checkout.
+    // same page, at the spin-winner price. Every other step goes to the same page's payment form (#buy), at the spin-winner price.
     const dest = !ev ? '/spin'
       : step === 'list' ? `/${ev.slug}/${p.city}?offer=${encodeURIComponent(id)}&src=${encodeURIComponent(src)}#all`
-        : `/spin/${ev.slug}/${p.city}/checkout?offer=${encodeURIComponent(id)}&src=${encodeURIComponent(src)}#buy`;
+        : `/${ev.slug}/${p.city}?offer=${encodeURIComponent(id)}&src=${encodeURIComponent(src)}#buy`;
     res.setHeader('Cache-Control', 'no-store');
     return res.redirect(302, dest);
   }
