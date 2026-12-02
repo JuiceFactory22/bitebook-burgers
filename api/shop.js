@@ -65,7 +65,8 @@ async function route(req, res) {
           // turn phone photos upright and shrink to phone size (1200px wide, about 150 KB)
           const sharp = (await import('sharp')).default;
           // ?c=s / ?c=h: ready-cropped copies for emails (email apps can't crop): 240x240 tiles, 600x360 banners
-          const crop = { s: [240, 240], h: [600, 360] }[String(req.query.c || '')];
+          // m (400x400) and c (800x600) are for the picture texts (lib/nurture.js, lib/sms-pictures.js)
+          const crop = { s: [240, 240], h: [600, 360], m: [400, 400], c: [800, 600] }[String(req.query.c || '')];
           body = crop
             ? await sharp(body).rotate().resize({ width: crop[0], height: crop[1], fit: 'cover', position: sharp.strategy.attention }).jpeg({ quality: 80, mozjpeg: true }).toBuffer()
             : await sharp(body).rotate().resize({ width: 1200, withoutEnlargement: true }).jpeg({ quality: 80, mozjpeg: true }).toBuffer();
@@ -78,6 +79,26 @@ async function route(req, res) {
     }
     res.setHeader('Cache-Control', 'public, s-maxage=300');
     return res.status(404).send('');
+  }
+  // /img/offer/<city>?e=<event>: text 2's picture (four best-known spots + count + price), lib/sms-pictures.js.
+  // Cached 10 minutes, so the numbers follow the sheet.
+  if (op === 'offerpic') {
+    const { offerPictureFor } = await import('../lib/nurture.js');
+    const img = await offerPictureFor(String(req.query.city || ''), String(req.query.e || 'wings')).catch((e) => { console.error('offer picture:', e.message || e); return null; });
+    if (!img) { res.setHeader('Cache-Control', 'public, s-maxage=60'); return res.status(404).send(''); }
+    res.setHeader('Content-Type', 'image/jpeg');
+    res.setHeader('Cache-Control', 'public, max-age=600, s-maxage=600, stale-while-revalidate=3600');
+    return res.status(200).send(img);
+  }
+  // A lead texted the city's customer line back (GHL workflow "Customer replied" -> Webhook, POST here with
+  // ?city=<city>). Spin winners who got text 1 get the list + link once (lib/nurture.js handleSmsReply).
+  if (op === 'smsreply') {
+    const { handleSmsReply } = await import('../lib/nurture.js');
+    const b = typeof req.body === 'object' && req.body ? req.body : {};
+    const phone = b.phone || b.contact?.phone || b.contact_phone || '';
+    const body = b.message?.body || b.body || b.message_body || (typeof b.message === 'string' ? b.message : '') || '';
+    const result = await handleSmsReply({ cityId: String(req.query.city || ''), phone, body }).catch((e) => `error: ${e.message || e}`);
+    return res.status(200).json({ ok: true, result: String(result).slice(0, 120) });
   }
   if (op === 'webhook') return webhook(req, res);
   if (op === 'reserve') return reserve(req, res);
