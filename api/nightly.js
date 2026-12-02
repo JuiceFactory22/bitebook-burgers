@@ -15,9 +15,18 @@ function isAdmin(req) {
 export default async function handler(req, res) {
   const fromCron = /vercel-cron/i.test(String(req.headers['user-agent'] || ''));
   const admin = isAdmin(req);
-  if (!fromCron && !admin && req.query.job !== 'nurture') return res.status(401).json({ error: 'Not authorized' });
+  if (!fromCron && !admin && req.query.job !== 'nurture' && req.query.job !== 'inbox') return res.status(401).json({ error: 'Not authorized' });
   // Daily follow-ups for spin-wheel winners who haven't bought (lib/nurture.js). Cron: /api/nightly?job=nurture
   // Admin: add &dry=1 to see who would get what without sending.
+  // Customer messages still unanswered after 6 business hours -> Slack (silent when there are none). Cron hourly,
+  // weekdays 9am-5pm Eastern. Admin: add &dry=1 to see what would post.
+  if (req.query.job === 'inbox') {
+    if (!fromCron && !admin) return res.status(401).json({ error: 'Not authorized' });
+    const { checkUnanswered } = await import('../lib/inbox.js');
+    const out = await checkUnanswered({ dryRun: admin && req.query.dry === '1' }).catch((e) => ({ error: String(e.message || e) }));
+    if (out.error) await logEvent('inbox_check_failed', { error: out.error.slice(0, 300) });
+    return res.json(out);
+  }
   if (req.query.job === 'nurture') {
     // A separate key that can only start the follow-up run (it can't do anything else on the site)
     const runKey = process.env.NURTURE_RUN_KEY || '';
