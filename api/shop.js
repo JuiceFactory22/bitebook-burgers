@@ -98,10 +98,10 @@ async function route(req, res) {
     const b = typeof req.body === 'object' && req.body ? req.body : {};
     const result = await handleComment({
       cityId: String(req.query.city || ''), platform: String(req.query.p || b.platform || ''),
-      body: b.comment || b.body || b.comment_body || b.message?.body || '',
+      body: (await import('../lib/inbox.js')).findCommentText(b) || (typeof b.comment === 'string' ? b.comment : '') || b.message?.body || '',
       name: b.full_name || [b.first_name, b.last_name].filter(Boolean).join(' ') || '',
       contactId: b.contact_id || b.contactId || '', postUrl: b.post_url || b.postUrl || '',
-      keys: Object.keys(b),
+      keys: (await import('../lib/inbox.js')).payloadShape(b),
     }).catch((e) => `error: ${e.message || e}`);
     return res.status(200).json({ ok: true, result: String(result).slice(0, 120) });
   }
