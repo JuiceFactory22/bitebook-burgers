@@ -115,7 +115,11 @@ async function route(req, res) {
     // made from a follow-up still counts for that ad: src=nurture-em1-fb|a123|c456
     const orig = p ? ((await q('SELECT source FROM spins WHERE passport = $1 LIMIT 1', [id]).catch(() => []))[0]?.source || '') : '';
     const src = `nurture-${step}${orig ? `-${String(orig).replace(/[^\w|.:-]/g, '').slice(0, 50)}` : ''}`;
-    const dest = ev ? `/spin/${ev.slug}/${p.city}/checkout?offer=${encodeURIComponent(id)}&src=${encodeURIComponent(src)}#buy` : '/spin';
+    // s=list (the reply to text 1): the city's coupon book page with every deal on a list and a map, checkout on the
+    // same page, at the spin-winner price. Every other step goes straight to the spin-winner checkout.
+    const dest = !ev ? '/spin'
+      : step === 'list' ? `/${ev.slug}/${p.city}?offer=${encodeURIComponent(id)}&src=${encodeURIComponent(src)}#all`
+        : `/spin/${ev.slug}/${p.city}/checkout?offer=${encodeURIComponent(id)}&src=${encodeURIComponent(src)}#buy`;
     res.setHeader('Cache-Control', 'no-store');
     return res.redirect(302, dest);
   }
