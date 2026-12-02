@@ -101,6 +101,7 @@ async function route(req, res) {
       body: b.comment || b.body || b.comment_body || b.message?.body || '',
       name: b.full_name || [b.first_name, b.last_name].filter(Boolean).join(' ') || '',
       contactId: b.contact_id || b.contactId || '', postUrl: b.post_url || b.postUrl || '',
+      keys: Object.keys(b),
     }).catch((e) => `error: ${e.message || e}`);
     return res.status(200).json({ ok: true, result: String(result).slice(0, 120) });
   }
