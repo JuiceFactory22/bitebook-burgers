@@ -41,7 +41,8 @@ async function route(req, res) {
     const c = ev.priceCents;
     return res.status(200).json({ cents: c, display: `$${(c / 100).toFixed(c % 100 ? 2 : 0)}` });
   }
-  // /img/p/<Drive file id>: a restaurant photo from the BiteBook Restaurant Photos sheet, at phone size (1200px).
+  // /img/p/<Drive file id>: a restaurant photo from the BiteBook Restaurant Photos sheet, at phone size (1200px),
+  // or cropped for emails with ?c=s (240x240) / ?c=h (600x360).
   // Fetched from Google once; the long CDN cache means visitors never wait on Drive. A new Main photo is a new file
   // id, so it gets a new address and shows up right away.
   if (op === 'photo') {
@@ -63,7 +64,11 @@ async function route(req, res) {
         try {
           // turn phone photos upright and shrink to phone size (1200px wide, about 150 KB)
           const sharp = (await import('sharp')).default;
-          body = await sharp(body).rotate().resize({ width: 1200, withoutEnlargement: true }).jpeg({ quality: 80, mozjpeg: true }).toBuffer();
+          // ?c=s / ?c=h: ready-cropped copies for emails (email apps can't crop): 240x240 tiles, 600x360 banners
+          const crop = { s: [240, 240], h: [600, 360] }[String(req.query.c || '')];
+          body = crop
+            ? await sharp(body).rotate().resize({ width: crop[0], height: crop[1], fit: 'cover', position: sharp.strategy.attention }).jpeg({ quality: 80, mozjpeg: true }).toBuffer()
+            : await sharp(body).rotate().resize({ width: 1200, withoutEnlargement: true }).jpeg({ quality: 80, mozjpeg: true }).toBuffer();
           outType = 'image/jpeg';
         } catch (e) { console.error('photo resize:', e.message || e); }
         res.setHeader('Content-Type', outType);
