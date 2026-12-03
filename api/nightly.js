@@ -36,9 +36,19 @@ export default async function handler(req, res) {
     try {
       const { runNurture, reportRun } = await import('../lib/nurture.js');
       const dry = admin && req.query.dry === '1';
-      const out = await runNurture({ dryRun: dry });
-      await logEvent('nurture_run', { checked: out.checked, due: out.due, sent: out.sent.length, remaining: out.remaining, timedOut: out.timedOut, ms: out.ms });
-      if (!dry) await reportRun(out).catch((e) => logEvent('nurture_failed', { step: 'report', error: String(e.message || e).slice(0, 300) }));
+      // Catch-up runs at 12:20 and 12:40 ET (vercel.json, &catchup=1 / &catchup=last): only people already due at
+      // the noon run (17:00 UTC today) that it didn't reach. See runNurture.
+      const catchup = req.query.catchup ? String(req.query.catchup) : '';
+      const asOf = catchup ? new Date(new Date().setUTCHours(17, 0, 0, 0)) : null;
+      const out = await runNurture({ dryRun: dry, asOf });
+      await logEvent('nurture_run', { catchup: catchup || undefined, checked: out.checked, due: out.due, sent: out.sent.length, remaining: out.remaining, timedOut: out.timedOut, ms: out.ms });
+      if (!dry) {
+        // Noon always emails the team; a catch-up run only emails when it sent or failed something
+        await reportRun(out, catchup ? { label: 'Catch-up follow-ups', alwaysSend: false } : {})
+          .catch((e) => logEvent('nurture_failed', { step: 'report', error: String(e.message || e).slice(0, 300) }));
+        // After the last catch-up, anyone still due will be a day late: warn in #site-alerts
+        if (catchup === 'last' && out.remaining > 0) await logEvent('nurture_backlog_failed', { still_due: out.remaining });
+      }
       return res.json(out);
     } catch (e) {
       await logEvent('nurture_failed', { step: 'run', error: String(e.message || e).slice(0, 300) });
