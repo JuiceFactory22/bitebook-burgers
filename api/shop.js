@@ -52,8 +52,9 @@ async function route(req, res) {
       const u = String(req.query.src || '');
       try { if (['files.leadconnectorhq.com', 'assets.cdn.filesafe.space'].includes(new URL(u).hostname)) tries.push(u); } catch (_) {}
     } else if (/^[A-Za-z0-9_-]{20,100}$/.test(f)) {
-      // the original file first (it keeps the phone's rotation info), then Google's resized copy as a backup
-      tries.push(`https://drive.google.com/uc?export=download&id=${f}`, `https://lh3.googleusercontent.com/d/${f}=w1200`);
+      // the original file first (it keeps the phone's rotation info), then Google's copy as a backup.
+      // Logos (?c=logo) use Google's full-size file: its resized copies turn a see-through background black.
+      tries.push(`https://drive.google.com/uc?export=download&id=${f}`, `https://lh3.googleusercontent.com/d/${f}${req.query.c === 'logo' ? '' : '=w1200'}`);
     }
     for (const src of tries) {
       try {
@@ -67,10 +68,14 @@ async function route(req, res) {
           // ?c=s / ?c=h: ready-cropped copies for emails (email apps can't crop): 240x240 tiles, 600x360 banners
           // m (400x400) and c (800x600) are for the picture texts (lib/nurture.js, lib/sms-pictures.js)
           const crop = { s: [240, 240], h: [600, 360], m: [400, 400], c: [800, 600] }[String(req.query.c || '')];
-          body = crop
+          // ?c=logo: a restaurant logo for the spin wheel and pop-up (lib/logos.js logoSrc): up to 320px, on white, PNG
+          if (req.query.c === 'logo') {
+            body = await sharp(body).resize({ width: 320, height: 320, fit: 'inside', withoutEnlargement: true }).flatten({ background: '#ffffff' }).png({ compressionLevel: 9 }).toBuffer();
+            outType = 'image/png';
+          } else body = crop
             ? await sharp(body).rotate().resize({ width: crop[0], height: crop[1], fit: 'cover', position: sharp.strategy.attention }).jpeg({ quality: 80, mozjpeg: true }).toBuffer()
             : await sharp(body).rotate().resize({ width: 1200, withoutEnlargement: true }).jpeg({ quality: 80, mozjpeg: true }).toBuffer();
-          outType = 'image/jpeg';
+          if (req.query.c !== 'logo') outType = 'image/jpeg';
         } catch (e) { console.error('photo resize:', e.message || e); }
         res.setHeader('Content-Type', outType);
         res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=31536000, stale-while-revalidate=604800');
