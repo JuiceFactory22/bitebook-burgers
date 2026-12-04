@@ -20,6 +20,12 @@ export default async function handler(req, res) {
   // Admin: add &dry=1 to see who would get what without sending.
   // Customer messages still unanswered after 4 business hours -> Slack (silent when there are none). Cron hourly,
   // weekdays 9am-5pm Eastern. Admin: add &dry=1 to see what would post.
+  // Message numbers -> the "BiteBook Message Stats" Google Sheet (feeds the dashboard). Admin: ?job=stats
+  if (req.query.job === 'stats') {
+    if (!admin) return res.status(401).json({ error: 'Not authorized' });
+    const { pushStatsToSheet } = await import('../lib/stats.js');
+    return res.json(await pushStatsToSheet());
+  }
   if (req.query.job === 'inbox') {
     if (!fromCron && !admin) return res.status(401).json({ error: 'Not authorized' });
     const { checkUnanswered } = await import('../lib/inbox.js');
@@ -41,6 +47,7 @@ export default async function handler(req, res) {
       const catchup = req.query.catchup ? String(req.query.catchup) : '';
       const asOf = catchup ? new Date(new Date().setUTCHours(17, 0, 0, 0)) : null;
       const out = await runNurture({ dryRun: dry, asOf });
+      if (!dry) await (await import('../lib/stats.js')).pushStatsToSheet().catch(() => {});
       await logEvent('nurture_run', { catchup: catchup || undefined, checked: out.checked, due: out.due, sent: out.sent.length, remaining: out.remaining, timedOut: out.timedOut, ms: out.ms });
       if (!dry) {
         // Noon always emails the team; a catch-up run only emails when it sent or failed something
@@ -143,6 +150,7 @@ ${cityBlocks}
     const json = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(`Resend failed (${r.status}): ${JSON.stringify(json).slice(0, 200)}`);
     if (!force) await logEvent('nightly_sent', { todayTotal, allTotal, id: json.id });
+    await (await import('../lib/stats.js')).pushStatsToSheet().catch(() => {});
     return res.json({ sent: true, to, todayTotal, allTotal });
   } catch (e) {
     console.error(e);
