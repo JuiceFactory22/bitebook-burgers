@@ -62,6 +62,14 @@
       "destination": "/api/book?id=:id"
     },
     {
+      "source": "/f/purchased",
+      "destination": "/api/shop?op=page&event=wings&city=thanks&via=dm"
+    },
+    {
+      "source": "/f/:code",
+      "destination": "/api/shop?op=page&event=wings&via=dm&code=:code"
+    },
+    {
       "source": "/wings",
       "destination": "/api/shop?op=page&event=wings"
     },
