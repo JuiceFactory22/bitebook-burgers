@@ -162,15 +162,7 @@
     },
     {
       "path": "/api/nightly?job=nurture",
-      "schedule": "0 17 * * *"
-    },
-    {
-      "path": "/api/nightly?job=nurture&catchup=1",
-      "schedule": "20 17 * * *"
-    },
-    {
-      "path": "/api/nightly?job=nurture&catchup=last",
-      "schedule": "40 17 * * *"
+      "schedule": "*/10 15-23 * * *"
     },
     {
       "path": "/api/nightly?job=inbox",
