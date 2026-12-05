@@ -70,6 +70,18 @@
       "destination": "/api/shop?op=page&event=wings&via=dm&code=:code"
     },
     {
+      "source": "/s/purchased",
+      "destination": "/api/shop?op=page&event=wings&city=thanks&via=story"
+    },
+    {
+      "source": "/s/:city(denver|nashville|phoenix)",
+      "destination": "/api/shop?op=page&event=wings&city=:city&via=story"
+    },
+    {
+      "source": "/s/:city(denver|nashville|phoenix)/:tag",
+      "destination": "/api/shop?op=page&event=wings&city=:city&via=story&tag=:tag"
+    },
+    {
       "source": "/wings",
       "destination": "/api/shop?op=page&event=wings"
     },
