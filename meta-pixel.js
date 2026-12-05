@@ -5,9 +5,21 @@
 //                                                             with the same purchase sent from our server
 // Set the Pixel ID below (also set META_PIXEL_ID in lib/config.js to the same number).
 // Leave it blank and nothing loads.
+// Microsoft Clarity session recordings (Will, Dec 4): see how visitors move through the buy and spin pages.
+// Only on the live site, so test copies on vercel.app don't mix into the recordings. Clarity hides typed text
+// by default, and the Stripe payment form is a separate frame it can't record.
+(function () {
+  var CLARITY_ID = 'zo3u6wner7';
+  if (!CLARITY_ID || !/(^|\.)getbitebook\.com$/.test(location.hostname) || window.clarity) return;
+  (function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+  t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
+  y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script",CLARITY_ID);
+})();
 (function () {
   var PIXEL_ID = '2728483774150410';
   window.bbTrack = function (name, data, eventId) {
+    // Mark the same moments in Clarity (e.g. InitiateCheckout, Purchase) so recordings can be filtered by them
+    try { if (window.clarity) window.clarity('event', name); } catch (e) {}
     if (!window.fbq) return;
     if (eventId) window.fbq('track', name, data || {}, { eventID: eventId });
     else window.fbq('track', name, data || {});
