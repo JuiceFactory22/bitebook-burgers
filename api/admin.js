@@ -8,7 +8,7 @@
 //   /api/admin?action=undo&token=XXXX    Undo an accidental redemption
 //   /api/admin?action=resend&order=ID    Re-send an order's passports
 //   /api/admin?action=alert-test         Post a test message to Slack #site-alerts
-//   /api/admin?action=nurture-preview&city=denver&step=em1|em2|cpn|sms1|sms2|list[&restaurant=wing spot][&to=you@x.com or mobile&send=1]
+//   /api/admin?action=nurture-preview&city=denver&step=em1|em2|cpn|sms1|sms2|list|fb|fb_q|fb_thx[&picks=2,3][&restaurant=wing spot][&to=you@x.com or mobile&send=1]
 //                                        See (or send yourself a [TEST] copy of) a spin-winner follow-up email or text
 import { timingSafeEqual } from 'node:crypto';
 import { query, initSchema, logEvent } from '../lib/db.js';
@@ -45,7 +45,7 @@ export default async function handler(req, res) {
         const out = await previewEmail({
           cityId: String(req.query.city || 'denver'), step: String(req.query.step || 'em1'),
           restaurant: String(req.query.restaurant || ''), name: String(req.query.name || 'Sam'),
-          to: String(req.query.to || ''), send: req.query.send === '1',
+          to: String(req.query.to || ''), send: req.query.send === '1', picks: String(req.query.picks || ''),
         });
         if (out.text !== undefined) return res.json(out); // a text: its words, picture link and (with &send=1) the send result
         if (req.query.send === '1') return res.json({ restaurant: out.restaurant, subject: out.subject, sent: out.sent });
