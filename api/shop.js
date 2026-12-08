@@ -137,6 +137,16 @@ async function route(req, res) {
     const src = `nurture-${step}${orig ? `-${String(orig).replace(/[^\w|.:-]/g, '').slice(0, 50)}` : ''}`;
     // s=list (the reply to text 1): the city's coupon book page with every deal on a list and a map, checkout on the
     // same page, at the spin-winner price. Every other step goes to the same page's payment form (#buy), at the spin-winner price.
+    // s=review (the after-redeeming text): Google's review page for the restaurant they won
+    if (p && step === 'review') {
+      const [{ loadLineups, restaurantById }, { reviewUrl }] = await Promise.all([import('../lib/restaurants.js'), import('../lib/nurture.js')]);
+      await loadLineups();
+      const fr = (await q('SELECT free_restaurant FROM passports WHERE id = $1', [id]).catch(() => []))[0]?.free_restaurant;
+      const r = restaurantById(fr);
+      await (await import('../lib/db.js')).logEvent('review_click', { passport: id, city: p.city, restaurant: fr }).catch(() => {});
+      res.setHeader('Cache-Control', 'no-store');
+      if (r) return res.redirect(302, reviewUrl(r));
+    }
     const dest = !ev ? '/spin'
       : step === 'list' ? `/${ev.slug}/${p.city}?offer=${encodeURIComponent(id)}&src=${encodeURIComponent(src)}#all`
         : `/${ev.slug}/${p.city}?offer=${encodeURIComponent(id)}&src=${encodeURIComponent(src)}#buy`;
