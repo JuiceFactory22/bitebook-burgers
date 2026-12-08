@@ -190,7 +190,7 @@
     },
     {
       "path": "/api/nightly?job=redeemed",
-      "schedule": "10 * * * *"
+      "schedule": "*/15 * * * *"
     },
     {
       "path": "/api/nightly?job=nurture&catchup=1",
