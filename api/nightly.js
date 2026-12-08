@@ -27,7 +27,7 @@ export default async function handler(req, res) {
     if (out.error) await logEvent('inbox_check_failed', { error: out.error.slice(0, 300) });
     return res.json(out);
   }
-  // After-redeeming "How was it?" texts (new follow-up flow; does nothing until NURTURE_V2_FROM is set). Cron hourly.
+  // After-redeeming "How was it?" texts (new follow-up flow; does nothing until NURTURE_V2_FROM is set). Cron every 15 minutes.
   if (req.query.job === 'redeemed') {
     if (!fromCron && !admin) return res.status(401).json({ error: 'Not authorized' });
     const { runRedeemTexts } = await import('../lib/nurture.js');
