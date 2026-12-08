@@ -41,6 +41,24 @@ async function route(req, res) {
     const c = ev.priceCents;
     return res.status(200).json({ cents: c, display: `$${(c / 100).toFixed(c % 100 ? 2 : 0)}` });
   }
+  // Partner logo strip on the city pages (/denver, /nashville, /phoenix; partners.js): the restaurants in the city's
+  // event that's on sale now, from the live sheet, so the strip always shows the current event (Will, Dec 8).
+  if (op === 'partners') {
+    const { EVENTS, CITIES } = await import('../lib/config.js');
+    const { liveLineup } = await import('../lib/sheet.js');
+    const { logoFor } = await import('../lib/logos.js');
+    const cityId = String(req.query.city || '');
+    const city = CITIES[cityId];
+    const ev = city && Object.values(EVENTS).find((e) => e.onSale && (e.cities || []).includes(cityId));
+    res.setHeader('Cache-Control', 'public, s-maxage=600, stale-while-revalidate=3600');
+    if (!ev) return res.status(200).json({ partners: [] });
+    const live = await liveLineup({ cityName: city.name, eventName: ev.name }).catch(() => null);
+    const partners = (live?.groups || [])
+      .map((g) => ({ name: g.name, logo: g.logo || logoFor(cityId, [g.name, g.sheetName]) }))
+      .filter((p) => p.logo)
+      .sort((a, b) => a.name.localeCompare(b.name));
+    return res.status(200).json({ event: ev.name, url: `/${ev.slug}/${cityId}`, partners });
+  }
   // /img/p/<Drive file id>: a restaurant photo from the BiteBook Restaurant Photos sheet, at phone size (1200px),
   // or cropped for emails with ?c=s (240x240) / ?c=h (600x360).
   // Fetched from Google once; the long CDN cache means visitors never wait on Drive. A new Main photo is a new file
