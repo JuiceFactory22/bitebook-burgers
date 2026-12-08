@@ -43,10 +43,41 @@ function readyPage(c, r, token, note) {
   ${dealBlock(r)}
   <div class="row" style="border-top:1.5px dashed var(--ink);padding-top:14px"><span class="muted">Guest</span><b>${esc(firstName(c.name))} · ${esc(passportLabel(c.passport_id))}</b></div>
   <div class="row"><span class="muted">Valid through</span><b>${esc(eventOf(c).endLabel)}</b></div>
-  <form method="post" style="margin-top:12px" onsubmit="this.querySelector('button').disabled=true;this.querySelector('button').textContent='Redeeming…'">
-    <button class="btn" type="submit">REDEEM</button>
+  <div class="mono" style="text-align:center;margin-top:6px;color:var(--ink)">GUEST: HAND YOUR PHONE TO YOUR SERVER</div>
+  <form method="post" id="rf" style="margin:0">
+    <noscript><button class="btn" type="submit">REDEEM</button></noscript>
+    <div class="slide" id="sl" hidden role="slider" tabindex="0" aria-label="Slide to redeem" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <span class="slide-txt">SLIDE TO REDEEM</span>
+      <span class="slide-knob" id="sk" aria-hidden="true">→</span>
+    </div>
   </form>
-  <p class="muted" style="text-align:center;font-size:13px;margin:0">Tap once when the guest orders.<br>Not ${esc(r.name)}? Don't tap — this coupon is for them.</p>
+  <p class="muted" style="text-align:center;font-size:13px;margin:0">Server: slide once when the guest orders.<br>Not ${esc(r.name)}? Don't slide — this coupon is for them.</p>
+<style>
+  .slide { position:relative; height:72px; border:2px solid var(--ink); border-radius:999px; background:var(--red); box-shadow:0 5px 0 var(--ink); overflow:hidden; touch-action:none; user-select:none; -webkit-user-select:none; }
+  .slide-txt { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding-left:56px; color:#fff; font-family:'Bricolage Grotesque', sans-serif; font-weight:800; font-size:22px; letter-spacing:.5px; pointer-events:none; }
+  .slide-knob { position:absolute; top:5px; left:5px; width:58px; height:58px; border-radius:999px; background:var(--paper); border:2px solid var(--ink); display:flex; align-items:center; justify-content:center; font-size:28px; font-weight:800; color:var(--ink); cursor:grab; }
+  .slide.back .slide-knob { transition:transform .25s ease; }
+  .slide.done { background:var(--green); }
+</style>
+<script>
+(function () {
+  var sl = document.getElementById('sl'), k = document.getElementById('sk'), f = document.getElementById('rf');
+  sl.hidden = false;
+  var x0 = null, dx = 0, sent = false;
+  function max() { return sl.clientWidth - k.offsetWidth - 10; }
+  function set(v) { dx = Math.max(0, Math.min(v, max())); k.style.transform = 'translateX(' + dx + 'px)'; sl.setAttribute('aria-valuenow', Math.round(100 * dx / max())); }
+  function go() {
+    if (sent) return; sent = true;
+    set(max()); sl.classList.add('done'); sl.querySelector('.slide-txt').textContent = 'REDEEMING…'; k.textContent = '✓';
+    f.submit();
+  }
+  sl.addEventListener('pointerdown', function (e) { if (sent) return; x0 = e.clientX - dx; sl.classList.remove('back'); sl.setPointerCapture(e.pointerId); });
+  sl.addEventListener('pointermove', function (e) { if (x0 === null) return; set(e.clientX - x0); });
+  function up() { if (x0 === null) return; x0 = null; if (dx >= max() * 0.9) go(); else { sl.classList.add('back'); set(0); } }
+  sl.addEventListener('pointerup', up); sl.addEventListener('pointercancel', up);
+  sl.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight' || e.key === 'End') { e.preventDefault(); set(dx + max() / 4); if (dx >= max()) go(); } });
+})();
+</script>
 </main>`,
   });
 }
@@ -107,7 +138,7 @@ export default async function handler(req, res) {
     if (!r || !r.active) return res.status(404).send(notFound());
     const fake = { city: r.city, event: r.event, name: 'Practice Guest', passport_id: 'bbPRACTICE00000000' };
     if (req.method === 'POST') return res.status(200).send(donePage(fake, r, new Date()));
-    return res.status(200).send(readyPage(fake, r, token, 'PRACTICE COUPON — nothing gets used up. Scan & tap as much as you like.'));
+    return res.status(200).send(readyPage(fake, r, token, 'PRACTICE COUPON — nothing gets used up. Scan & slide as much as you like.'));
   }
   try {
     const c = token ? await getCoupon(token) : null;
@@ -146,7 +177,7 @@ export default async function handler(req, res) {
     await logEvent('coupon_page_error', { error: String(e.message || e).slice(0, 200) });
     return res.status(500).send(page({
       title: 'Something went wrong',
-      body: `<main><h1>Something went wrong</h1><p class="muted">Please try scanning again in a moment. If it keeps happening, honor the coupon if it looks right and email ${esc(SUPPORT_EMAIL)}.</p></main>`,
+      body: `<main><h1>Something went wrong</h1><p class="muted">Please try again in a moment. If it keeps happening, honor the coupon if it looks right and email ${esc(SUPPORT_EMAIL)}.</p></main>`,
     }));
   }
 }
