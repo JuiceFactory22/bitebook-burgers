@@ -134,6 +134,14 @@
       "destination": "/api/shop?op=page&event=:event&city=thanks&from=:city&via=spin"
     },
     {
+      "source": "/spin/:event/:city/area/:stage(won|claimed)",
+      "destination": "/api/shop?op=spin&event=:event&city=:city&stage=:stage&v=area"
+    },
+    {
+      "source": "/spin/:event/:city/area",
+      "destination": "/api/shop?op=spin&event=:event&city=:city&v=area"
+    },
+    {
       "source": "/spin/:event/:city/:stage(won|claimed)",
       "destination": "/api/shop?op=spin&event=:event&city=:city&stage=:stage"
     },
