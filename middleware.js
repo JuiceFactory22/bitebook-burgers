@@ -13,7 +13,11 @@ export const config = { matcher: ['/spin/:event/:city', '/spin/:event/:city/area
 export default function middleware(request) {
   const url = new URL(request.url);
   const p = url.pathname.split('/'); // ['', 'spin', event, city, 'area']
-  if (p[1] === 'spin' && p[4] === 'area') {
+  // Since Dec 10 (Sam): every spinner ad visitor gets the area page at the same address (/spin/<event>/<city>),
+  // so the ads don't change. ?page=main still shows the previous spin page (for checking or switching back).
+  const forward = p[1] === 'spin' && p.length === 4 && url.searchParams.get('page') !== 'main';
+  if (forward) url.pathname += '/area';
+  if (p[1] === 'spin' && (p[4] === 'area' || forward)) {
     const city = p[3];
     const asked = (url.searchParams.get('area') || '').toLowerCase();
     const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : NaN; };
@@ -22,6 +26,7 @@ export default function middleware(request) {
     url.search = `?near=${near}`;
     return new Response(null, { headers: { 'x-middleware-rewrite': url.toString() } });
   }
+  if (p[1] === 'spin' && url.searchParams.get('page') === 'main') { url.search = '?page=main'; return new Response(null, { headers: { 'x-middleware-rewrite': url.toString() } }); }
   if (!url.search || url.pathname === '/wings/thanks') return; // thank-you page needs its session_id
   const layout = url.searchParams.get('layout'); // page version (Will, Dec 9: ?layout=map), so each version caches on its own
   url.search = layout === 'map' || layout === 'classic' ? `?layout=${layout}` : ''; // classic = the saved previous page
