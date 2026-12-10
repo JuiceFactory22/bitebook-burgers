@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Deal map preview · BiteBook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* Deal map preview (Sam's version, Dec 10). Standalone test page, not linked from the site. Data is a snapshot of Denver. */
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#f8efdd;color:#1c140f;font:16px/1.45 Inter,system-ui,sans-serif;overflow:hidden}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;max-width:560px;margin:0 auto;background:#f8efdd;overflow:hidden}
+.tag{background:#1c140f;color:#f8efdd;font:600 12px Inter;text-align:center;padding:5px 8px;padding-top:max(5px,env(safe-area-inset-top))}
+.hd{padding:12px 16px 10px}
+.k{font-weight:700;color:#d9530c;font-size:13px;margin:0 0 4px}
+h1{font:800 27px/1.08 'Bricolage Grotesque',Inter,sans-serif;margin:0}
+h1 select{appearance:none;-webkit-appearance:none;border:0;border-bottom:3px solid #f26b1d;border-radius:0;background:none;font:inherit;color:#d9530c;padding:0 18px 0 0;background-image:linear-gradient(45deg,transparent 50%,#d9530c 50%),linear-gradient(135deg,#d9530c 50%,transparent 50%);background-position:calc(100% - 9px) 55%,calc(100% - 3px) 55%;background-size:6px 6px;background-repeat:no-repeat;max-width:100%}
+.sb{margin:8px 0 0;font-size:13.5px;color:#6b5d50}
+.sb select{font:700 14px Inter,sans-serif;color:#1c140f;border:1.5px solid #1c140f;border-radius:8px;background:#fff;padding:5px 6px;margin-left:4px}
+#m{flex:1;min-height:0;border-top:2.5px solid #1c140f;border-bottom:2.5px solid #1c140f;background:#efe3cc}
+#m .leaflet-tile-pane{filter:grayscale(1) sepia(.5) saturate(1.25) brightness(1.04) contrast(.9)}
+.cards{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:10px 12px 4px;flex:none;scrollbar-width:none}
+.c{flex:0 0 86%;display:grid;grid-template-columns:92px 1fr;gap:12px;align-items:center;background:#fff;border:2px solid #1c140f;border-radius:14px;padding:8px;scroll-snap-align:center;cursor:pointer}
+.c.on{border-color:#f26b1d;box-shadow:0 0 0 3px rgba(242,107,29,.35)}
+.c .p{width:92px;height:92px;border-radius:10px;overflow:hidden;background:#fff;display:grid;place-items:center}
+.c .p img{width:100%;height:100%;object-fit:cover}
+.c .p img.lo{object-fit:contain;width:88%;height:88%}
+.c b.n{display:block;font:800 16px/1.15 'Bricolage Grotesque',sans-serif}
+.c .dl{font-weight:700;color:#d9530c;font-size:14px;line-height:1.25;margin:3px 0}
+.c .mt{font-size:12.5px;color:#6b5d50}
+.c .mt a{color:#1c140f;font-weight:700;margin-left:6px}
+.more{flex:none;text-align:right;padding:2px 16px 8px}
+.more button{border:0;background:none;padding:6px 0;font:700 13.5px Inter,sans-serif;color:#d9530c;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.buy{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#1c140f;color:#f8efdd;padding:10px 12px 10px 16px;padding-bottom:max(10px,env(safe-area-inset-bottom));flex:none;position:relative;z-index:1100}
+.buy b{font:800 16px/1.2 'Bricolage Grotesque',sans-serif;color:#fff}
+.buy a{background:linear-gradient(#ff8a3d,#f26b1d);color:#fff;font:800 16px 'Bricolage Grotesque',sans-serif;padding:11px 14px;border-radius:11px;text-decoration:none;box-shadow:0 3px 0 #a63d06;white-space:nowrap}
+.tp{position:relative;width:22px;height:22px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#fff;border:2px solid #1c140f;box-shadow:-2px 2px 0 #1c140f}
+.tp .f{position:absolute;inset:2px;border-radius:50%;overflow:hidden;transform:rotate(45deg);background:#fff;display:grid;place-items:center;font:800 12px 'Bricolage Grotesque',sans-serif;color:#e0442a}
+.tp .f img{width:90%;height:90%;object-fit:contain}
+.tp.soon{border-style:dashed}
+.on .tp{border-color:#f26b1d;transform:rotate(-45deg) scale(1.15);box-shadow:0 0 0 5px rgba(242,107,29,.3),-2px 2px 0 #1c140f}
+.lab{position:absolute;left:50%;bottom:calc(100% + 24px);transform:translateX(-50%);background:#1c140f;color:#f8efdd;font:700 12.5px/1.2 Inter,sans-serif;padding:7px 10px;border-radius:10px;white-space:nowrap;box-shadow:2px 2px 0 #f26b1d}
+.drop{animation:dr .55s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes dr{from{transform:translateY(-46px);opacity:0}to{transform:none;opacity:1}}
+.me{width:16px;height:16px;border-radius:50%;background:#2f7cf6;border:3px solid #fff;box-shadow:0 0 0 6px rgba(47,124,246,.25)}
+.sheet{position:absolute;left:0;right:0;top:0;bottom:var(--buyh,64px);z-index:1000;background:#f8efdd;display:flex;flex-direction:column;transform:translateY(100%);visibility:hidden;transition:transform .3s ease,visibility 0s .3s}
+.sheet.open{transform:none;visibility:visible;transition:transform .3s ease}
+.sh{display:flex;align-items:center;gap:10px;padding:14px 14px 10px;padding-top:max(14px,env(safe-area-inset-top));border-bottom:2.5px solid #1c140f}
+.sh b{font:800 20px 'Bricolage Grotesque',sans-serif;flex:1}
+.sh button{border:0;background:#1c140f;color:#fff;border-radius:999px;padding:8px 14px;font:800 14px Inter}
+.seg{display:flex;margin:10px 14px 6px;border:2px solid #1c140f;border-radius:12px;overflow:hidden}
+.seg button{flex:1;border:0;background:#fff;padding:9px 6px;font:700 14px Inter;color:#1c140f}
+.seg button[aria-pressed=true]{background:#1c140f;color:#f8efdd}
+.sl{flex:1;overflow-y:auto;padding:6px 12px 20px;display:flex;flex-direction:column;gap:10px}
+.sl .c{flex:none;width:100%}
+@media (prefers-reduced-motion:reduce){.drop{animation:none}.sheet{transition:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="tag">Preview only · not live on the site · Denver deals snapshot</div>
+  <div class="hd">
+    <p class="k">Wing Month · Dec 15 – Jan 15</p>
+    <h1><span id="hh"></span> <select id="area" aria-label="Where do you eat out most?"><option value="dt">downtown</option><option value="sd">South Denver</option><option value="au">Aurora</option><option value="ar">Arvada &amp; west</option><option value="nd">the north suburbs</option><option value="lt">the Tech Center</option><option value="all">all of Denver</option></select></h1>
+    <label class="sb">Show<select id="flt"><option value="all">All deals</option><option value="free">Free wings</option><option value="drink">Wings + a drink</option><option value="off">Money off</option></select></label>
+  </div>
+  <div id="m" role="region" aria-label="Map of wing deals"></div>
+  <div class="cards" id="cards"></div>
+  <div class="more"><button type="button" id="seeall"></button></div>
+  <div class="buy" id="buy"><b>All <span id="n"></span> deals · $370+ in savings</b><a href="https://www.getbitebook.com/wings/denver">Buy now · $19.99</a></div>
+  <div class="sheet" id="sheet"><div class="sh"><b>Every deal</b><button type="button" id="shx">Map</button></div><div class="seg"><button type="button" data-v="near" aria-pressed="true"></button><button type="button" data-v="all" aria-pressed="false"></button></div><div class="sl" id="sl"></div></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const RAW=[["AFC Wings", "Buy 2 large wing combos, get a free small order of wings (5 pc)", "Five Points", 39.7594573, -104.98367119999999, "https://www.getbitebook.com/img/p/16u-U9RcanJgOu5_MLkxhWz7a7vY3Q3wh", "https://www.getbitebook.com/img/p/1WNPTErXM6ZURG_GGBU8tX7fvsm-OQWcu?c=logo"], ["Beau Jo's", "2-topping 2 lb pizza + 12 wings for $30", "South Denver", 39.6779952, -104.95886859999999, "https://www.getbitebook.com/img/p/1bAqONKuecEe7GheutGz7EBSXb-QdiWVm", "https://www.getbitebook.com/img/p/1SYe-pNkRu7kjlB_wkB_3-XXRxYOg9_EY?c=logo"], ["Beau Jo's Arvada", "2-topping 2 lb pizza + 12 wings for $30", "Arvada", 39.7931077, -105.0788031, "https://www.getbitebook.com/img/p/1bAqONKuecEe7GheutGz7EBSXb-QdiWVm", "https://www.getbitebook.com/img/p/1SYe-pNkRu7kjlB_wkB_3-XXRxYOg9_EY?c=logo"], ["Beau Jo's Pizza Lone Tree", "2-topping 2 lb pizza + 12 wings for $30", "Lone Tree", 39.554542399999995, -104.882617, "https://www.getbitebook.com/img/p/1bAqONKuecEe7GheutGz7EBSXb-QdiWVm", "https://www.getbitebook.com/img/p/1SYe-pNkRu7kjlB_wkB_3-XXRxYOg9_EY?c=logo"], ["Blazing Bird Nashville Hot Chicken", "20% off any wings", "Aurora", 39.739816499999996, -104.8279579, "https://www.getbitebook.com/img/p/1D7iZcmJtbD8SdeZNVfvr5ZgZ_HFE03ds", "https://www.getbitebook.com/img/p/1-CvkYx9Dlhf-rzgTZpScz2CInpwfTb0F?c=logo"], ["Brooks Place Tavern", "$2 off wings", "Aspen Park", 39.5440064, -105.28798649999999, "https://www.getbitebook.com/img/p/11Kae7zu8QO3voMjMfRKSi3mfIhSCyigR", "https://www.getbitebook.com/img/p/1UfqQ4zhXlyD20AD4SCdq_Hg9uRqLcHm4?c=logo"], ["Buffalo Bill's Wings & Things", "Buy 6 wings, get 6 free", "South Denver", 39.6795036, -104.95896789999999, "https://www.getbitebook.com/img/p/1JMwDFRtViYlD51bBstJeJj2yR7CCQHL9", "https://www.getbitebook.com/img/p/1ogyHDYrCZuKPxS7p7L2KW9uG4WxWE0B4?c=logo"], ["Coloradough Pizza", "$5 off any wing order of $20 or more", "Aurora", 39.6315744, -104.80903889999999, "https://www.getbitebook.com/img/p/1jV0-VXzGoP9KsybXYyk6WQl_x7891oFa", "https://www.getbitebook.com/img/p/15zs5owsph6W3CeOSGAdCsCdPDpYIRsLA?c=logo"], ["Inga's Alpine Tavern", "Buy 8 wings, get 8 free", "Denver", 39.708504700000006, -104.9273982, "https://www.getbitebook.com/img/wings/denver/ingas.jpg", "https://www.getbitebook.com/img/p/1XxaPZcWd-kFyrAtfUCTaCHHWkuP2HFOs?c=logo"], ["Joe Willy's on Broadway", "$2.50 off 6 wings, $3.50 off 12, $5 off 24", "South Denver", 39.692752, -104.98711349999999, "https://www.getbitebook.com/img/p/1is5ICSb9M8BXCdYAdYcO1fBR1SxCyC1A", "https://www.getbitebook.com/img/p/1lhrakH9RESZnGfY96JRh3gjvWqDDjXRc?c=logo"], ["Kickin Chicken", "Buy 10 wings, get 5 free", "Aurora", 39.739888199999996, -104.8309687, "https://www.getbitebook.com/img/p/1oTTpHVdMJ2o6Yd2IVGCPhUyIIRgojd-r", "https://www.getbitebook.com/img/p/1dVnHrXyr-wHmABHmAYW2lCw7mH2ogCnV?c=logo"], ["Krave It", "1 lb of wings, any flavor, for $10", "Five Points", 39.7561581, -104.9914168, "https://www.getbitebook.com/img/wings/denver/krave-it.jpg", "https://www.getbitebook.com/img/p/1HLE1KP2s1hGDVZOj_aECd79HAvDBjTgQ?c=logo"], ["Mama Jo's Chicken, Biscuits, BBQ", "6 wings + a draft beer for $13 (Wednesdays)", "City Park", 39.7403838, -104.9457097, "https://www.getbitebook.com/img/p/1ExP21wQFggMMngff_xYOHjQ1_akML977", "https://www.getbitebook.com/img/p/1KLbhfoooKg3cp9LfqHesYoOZnOiieL1M?c=logo"], ["Olde Town Social", "12 wings + a pint for $12 (or a pitcher for $25)", "Arvada", 39.7995091, -105.0824732, "https://www.getbitebook.com/img/p/1ZbXRlVkZ69YnAdRP8SLdniV2r7x_RPc4", "https://www.getbitebook.com/img/p/1m5fajKGgy-Kzr_Ekr8J-0vyYcNyVb6hX?c=logo"], ["Park Center Lounge", "Buy 12 wings, get 6 free", "Westminster", 39.914664699999996, -105.0082416, "https://www.getbitebook.com/img/p/1yGfYjmZqK4HZoKQha-hnF6YDIwZfHOUj", "https://www.getbitebook.com/img/p/1BAutshcSM_xowijZOwy5e56r1SR_PGax?c=logo"], ["Peckish Pizza and Wings", "$1 wings (up to 18) with the purchase of any beverage", "Denver", 39.6250772, -104.9067408, "https://www.getbitebook.com/img/wings/denver/peckish.jpg", "https://www.getbitebook.com/img/p/1eA4GWGyiTzCqLAq1rKmKlODuIeZWCEQ_?c=logo"], ["Plaza 38 Grill", "8 wings + a draft beer or cocktail for $12", "Denver", 39.769297699999996, -105.03333889999999, "https://www.getbitebook.com/img/p/10rb4pLe1KIKQ2xWn7l9nu8_y2SfRPpqj", "https://www.getbitebook.com/img/p/1MlkDGst79b6d2YgxrfwCr0yYumbb7cdy?c=logo"], ["Pollo Picante", "20% off a $20+ wing order", "Aurora", 39.739695, -104.8661666, "https://www.getbitebook.com/img/p/1qoPT21fV9Ocgt3dK0YIn5X6CXZuhPkZ1", "https://www.getbitebook.com/img/p/1V1Wkoyedjz_w3Q6988f57IJGj65-d5HG?c=logo"], ["Pub on Penn", "$2 off wings", "Denver", 39.7367753, -104.98082699999999, "https://www.getbitebook.com/img/p/1Ayn0dyPvmltSe4hYhDJ_TU8QIA3VO5Zy", "https://www.getbitebook.com/img/p/1BpJXeVKcZf5q5q_r9QIsfEbrym45TdDY?c=logo"], ["RiNo Beer Garden", "6 wings + a draft beer for $8", "Cole", 39.770147, -104.971323, "https://www.getbitebook.com/img/p/1bM8Ry-PcHWkkFERBpbZLR4kz3J3BXMWj", "https://www.getbitebook.com/img/p/1P_HSiMze20ksSRFO-EPGfeGVrAwwQsQY?c=logo"], ["Rocky Mountain Tap & Garden Craft Kitchen & Pizza", "$1 wings", "Louisville", 39.9804842, -105.12899759999999, "https://www.getbitebook.com/img/p/1eukau2v6J0Ns2Dthy5sZqGTlkBhRx3m6", "https://www.getbitebook.com/img/p/1iBeAKTw2TKPPKfTiIufrqjGfTMAKVLUR?c=logo"], ["Rocky Mountain Wraps", "Free large fries with the purchase of 12 wings", "Denver", 39.849994, -104.9897048, "https://www.getbitebook.com/img/p/1dFw4wxDN1moUXsGiqBdK_JJSbN7Q7jM_", "https://www.getbitebook.com/img/p/1QeEvnVDe7o9zIoh40sMbqja0DViRIHNq?c=logo"], ["Rome's Saloon", "Free large fries with the purchase of a 12-wing entree", "Denver", 39.696927599999995, -104.9963775, "https://www.getbitebook.com/img/p/1FKMhyAvmcgq34qfYWy--nv39dpK_qOxo", "https://www.getbitebook.com/img/p/1n8Qy76d3F-nTj-tcfUyPWG3-Z36KC-WU?c=logo"], ["Sexy Pizza", "Free ½ lb of wings with any whole pizza", "North Capitol Hill", 39.7428453, -104.9796035, "https://www.getbitebook.com/img/p/1zHQ2Tf0l3tLMsXuD03GSuk2JWEdd6_UK", "https://www.getbitebook.com/img/p/1xI0Q9sDwQomhwVCyygPqctXd8dc3uj5X?c=logo"], ["Steel Tips Bar", "6 wings + fries + a draft beer for $12", "Aurora", 39.6518126, -104.8119691, "https://www.getbitebook.com/img/p/1CQiFp27GPow4o0KBwynOOvBGJSfmCzrY", "https://www.getbitebook.com/img/p/1zIRm8z-EwIM7Wued9e1SaxKvt5pZc7mr?c=logo"], ["Swanky's Vittles and Libations", "Buy 6 wings, get 6 free", "Ballpark District", 39.7537667, -104.9946583, "https://www.getbitebook.com/img/wings/denver/swankys.jpg", "https://www.getbitebook.com/img/p/19gWOEPW4eeHNLQvSHGEvUQcinikAEQVM?c=logo"], ["Tacontento & Mas…", "Free appetizer when you spend over $25", "Mar Lee", 39.6964985, -105.0262111, "https://www.getbitebook.com/img/p/1is5ICSb9M8BXCdYAdYcO1fBR1SxCyC1A", "https://www.getbitebook.com/img/p/1XbpMiMMqDvn5Fw9IuyxlRJL8EPag01hK?c=logo"], ["The Barn South Broadway", "1 lb of wings + a Howdy Lager for $10", "Englewood", 39.6567004, -104.98805019999999, "https://www.getbitebook.com/img/wings/denver/the-barn.jpg", "https://www.getbitebook.com/img/p/1_AOvAAfM6LqlVuAxnxOwkYR5GK4CSUQo?c=logo"], ["The Sportsbook Bar and Grill DTC", "All-you-can-eat wings or $2 off wings", "Greenwood Village", 39.5936167, -104.877246, "https://www.getbitebook.com/img/p/1lIPzgXY8b3BLTYMLKn5Cr4VoACDlhnpp", "https://www.getbitebook.com/img/p/1CLpr6dm2BZ0nE4TUx8YjVW9hJR58eQWD?c=logo"], ["The Wing Cave", "Buy 6 wings, get 6 free", "Northglenn", 39.884327, -105.004725, "https://www.getbitebook.com/img/p/10s3sZszai_BAT6ulSSxP76c2szzAhSwx", "https://www.getbitebook.com/img/p/1cDApxA5lMlA7p8UMh0pssSkCBypYQcIR?c=logo"], ["The Wing Spot", "$1 wings all day, no limit", "Denver", 39.7021744, -104.91249789999999, "https://www.getbitebook.com/img/wings/denver/the-wing-spot.jpg", "https://www.getbitebook.com/img/p/1_1TviabeYPle92rC1TuCAVk3B0okjgXV?c=logo"], ["Tino's Kitchen", "6 wings + a drink for $12", "Englewood", 39.5372738, -104.8533605, "https://www.getbitebook.com/img/p/1PHLSoFVwS264fkTfUiwZQfZ9xZUuhBgp", "https://www.getbitebook.com/img/p/1az9XmWOsx5EfMiAu0N1a5v3dStEnMbQI?c=logo"], ["Two Lazy Dogs Bar and Grill", "$2 off a pound of house-smoked wings", "Central Business District", 39.746217699999995, -104.99477569999999, "https://www.getbitebook.com/img/p/1I1rEvc3W64BjyQvofkBQIa0jaOHKhKtj", "https://www.getbitebook.com/img/p/1TshlE3HQZPNyrfsB0jyqpQ9Kk2DKvv-n?c=logo"], ["Welton Street Cafe", "Buy 1 order of wings, get the 2nd 50% off", "Five Points", 39.756693, -104.976095, "https://www.getbitebook.com/img/p/1kmXQcxiXPX_v_popR_Q3bF51jSrVDWfs", "https://www.getbitebook.com/img/p/1_ktbsFejxxgLptVUjIH-FfonGwcHjc7_?c=logo"], ["Wild Corgi Pub", "8 wings for $10", "Cheesman Park", 39.736977599999996, -104.97230429999999, "https://www.getbitebook.com/img/p/1ZtBqOk3jOHjqAtX4JgNWVJXUFciB-0uf", "https://www.getbitebook.com/img/p/12fLaunjD0QMH_EBKMXcd82JbHDioXSsw?c=logo"], ["Yong Gung", "Free fried dumplings", "Aurora", 39.6791066, -104.86509199999999, "https://www.getbitebook.com/img/p/1oTTpHVdMJ2o6Yd2IVGCPhUyIIRgojd-r", "https://www.getbitebook.com/img/p/12yxOchhSslv7iWGuoCO0dMG4Ie82Sx5d?c=logo"], ["Brad's Pit BBQ", "Being finalized", "Littleton", 39.6089531, -105.0362861, "", ""], ["The Frontier Club", "Being finalized", "Aurora", 39.740882, -104.768559, "", ""]];
+const D=RAW.map((r,i)=>({i,n:r[0],d:r[1],a:r[2],lat:r[3],lng:r[4],ph:r[5],lg:r[6],soon:/soon/i.test(r[1])}));
+const live=D.filter(x=>!x.soon);
+const AP={dt:[39.7487,-104.9947],sd:[39.69,-104.965],au:[39.7294,-104.8319],ar:[39.8028,-105.0875],nd:[39.875,-105.0],lt:[39.5517,-104.8864]};
+const mi=(a,b,c,d)=>{const t=Math.PI/180,x=Math.sin((c-a)*t/2)**2+Math.cos(a*t)*Math.cos(c*t)*Math.sin((d-b)*t/2)**2;return 2*3958.8*Math.asin(Math.sqrt(x))};
+const fmt=m=>m<10?m.toFixed(1)+' mi':Math.round(m)+' mi';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ini=n=>n.replace(/^The /,'').split(/\s+/).filter(w=>/^[A-Za-z]/.test(w)).slice(0,2).map(w=>w[0]).join('').toUpperCase();
+const kind=d=>({free:/free|2nd 50%|all-you-can-eat/i.test(d),drink:/beer|draft|pint|drink|cocktail|lager|beverage/i.test(d),off:/off|\$1 wings|for \$\d/i.test(d)});
+D.forEach(x=>x.k=kind(x.d));
+document.getElementById('n').textContent=live.length;
+const map=L.map('m',{zoomControl:false,minZoom:9,maxZoom:17,zoomSnap:.5});
+L.control.zoom({position:'bottomright'}).addTo(map);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap'}).addTo(map);
+const pl=L.layerGroup().addTo(map),me=L.layerGroup().addTo(map);
+let home=AP.dt,R=5,filter='all',sel=-1,drop=false,mode='near';
+const areaSel=document.getElementById('area');
+const shown=()=>D.filter(x=>filter==='all'||(!x.soon&&x.k[filter]));
+const inR=x=>home&&mi(home[0],home[1],x.lat,x.lng)<=R;
+const sd=d=>d.length>34?d.slice(0,32).trim()+'…':d;
+// Every pin shows the restaurant's logo; pins grow as you zoom in
+const size=()=>{const z=map.getZoom();return z>=13?56:z>=12?44:36};
+function icon(x,on){
+  const s=size(),dc=drop?' drop':'',dl=drop?` style="animation-delay:${Math.round(Math.random()*120)}ms"`:'';
+  const f=x.lg?`<img src="${esc(x.lg)}" alt="">`:esc(ini(x.n));
+  return L.divIcon({className:'',iconSize:[s,s],iconAnchor:[s/2,Math.round(s*1.21)],html:`<div style="position:relative" class="${on?'on':''}${dc}"${dl}><div class="tp${x.soon?' soon':''}" style="width:${s}px;height:${s}px"><span class="f">${f}</span></div>${on?`<b class="lab">${esc(x.soon?x.n+' · coming soon':sd(x.d))}</b>`:''}</div>`});
+}
+function pins(){pl.clearLayers();shown().forEach(x=>{const m=L.marker([x.lat,x.lng],{icon:icon(x,x.i===sel),zIndexOffset:x.i===sel?1000:0,riseOnHover:true,title:x.n}).addTo(pl);m.on('click',()=>pick(x.i,true))});drop=false}
+map.on('zoomend',pins);
+const card=x=>`<div class="c${x.i===sel?' on':''}" data-i="${x.i}"><div class="p">${x.ph?`<img src="${esc(x.ph)}" alt="" loading="lazy">`:(x.lg?`<img class="lo" src="${esc(x.lg)}" alt="" loading="lazy">`:'')}</div><div><b class="n">${esc(x.n)}</b><div class="dl">${esc(x.soon?'Deal coming soon':x.d)}</div><div class="mt">${x.ds!=null?`<b>${fmt(x.ds)}</b> · `:''}${esc(x.a)}<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(x.n+' '+x.a+' CO')}" target="_blank" rel="noopener">Directions</a></div></div></div>`;
+const sorted=()=>shown().map(x=>({...x,ds:home?mi(home[0],home[1],x.lat,x.lng):null})).sort((a,b)=>(a.soon-b.soon)||(home?a.ds-b.ds:a.n.localeCompare(b.n)));
+const cardsEl=document.getElementById('cards'),sheet=document.getElementById('sheet'),sl=document.getElementById('sl');
+function list(){
+  const l=sorted(),near=home?l.filter(inR):l,areaTxt=areaSel.options[areaSel.selectedIndex].text;
+  cardsEl.innerHTML=l.map(card).join('');
+  document.getElementById('seeall').textContent=home?`See all ${near.length} near ${areaTxt} →`:`See all ${l.length} deals →`;
+  const [b1,b2]=sheet.querySelectorAll('.seg button');
+  b1.style.display=home?'':'none';b1.textContent=`Near ${areaTxt} (${near.length})`;b2.textContent=`All of Denver (${l.length})`;
+  if(!home)mode='all';
+  b1.setAttribute('aria-pressed',mode==='near');b2.setAttribute('aria-pressed',mode==='all');
+  sl.innerHTML=(mode==='near'?near:l).map(card).join('');
+}
+function onCard(e){if(e.target.closest('a'))return;const c=e.target.closest('.c');if(!c)return;sheet.classList.remove('open');pick(+c.dataset.i,false)}
+cardsEl.addEventListener('click',onCard);sl.addEventListener('click',onCard);
+document.getElementById('seeall').onclick=()=>{mode=home?'near':'all';list();sl.scrollTop=0;sheet.classList.add('open')};
+document.getElementById('shx').onclick=()=>sheet.classList.remove('open');
+sheet.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{mode=b.dataset.v;list();sl.scrollTop=0});
+function pick(i,fromMap){sel=i;const x=D[i];if(!fromMap)map.flyTo([x.lat,x.lng],Math.max(map.getZoom(),13.5),{duration:.5});pins();
+  cardsEl.querySelectorAll('.c').forEach(c=>c.classList.toggle('on',+c.dataset.i===i));const c=cardsEl.querySelector(`.c[data-i="${i}"]`);if(c)c.scrollIntoView({behavior:'smooth',inline:'center',block:'nearest'})}
+function text(){const h=document.getElementById('hh');
+  if(!home){h.textContent=`${live.length} wing deals across`;return}
+  const n=live.filter(inR).length;h.textContent=`${n} wing deal${n===1?'':'s'} within ${R} miles of`}
+function frame(){me.clearLayers();
+  if(home){L.circle(home,{radius:R*1609.34,color:'#f26b1d',weight:2,dashArray:'6 6',fillColor:'#f26b1d',fillOpacity:.06,interactive:false}).addTo(me);L.marker(home,{interactive:false,icon:L.divIcon({className:'',iconSize:[16,16],iconAnchor:[8,8],html:'<div class="me"></div>'})}).addTo(me);map.fitBounds(L.latLng(home).toBounds(R*1609.34*2.1),{animate:false})}
+  else map.fitBounds(L.latLngBounds(live.map(x=>[x.lat,x.lng])).pad(.05),{animate:false})}
+// 5-mile ring; widens a mile at a time (max 8) only if fewer than 5 deals are inside
+function setArea(v){home=AP[v]||null;if(home)R=[5,6,7,8].find(r=>live.filter(x=>mi(home[0],home[1],x.lat,x.lng)<=r).length>=5)||8;sel=-1;mode='near';text();list();frame();drop=true;pins();cardsEl.scrollLeft=0}
+areaSel.addEventListener('change',()=>setArea(areaSel.value));
+document.getElementById('flt').addEventListener('change',e=>{filter=e.target.value;sel=-1;list();drop=true;pins()});
+const fitBuy=()=>document.getElementById('app').style.setProperty('--buyh',document.getElementById('buy').offsetHeight+'px');
+addEventListener('resize',()=>{fitBuy();map.invalidateSize()});fitBuy();
+setArea('dt');
+}
+</script>
+</body>
+</html>
