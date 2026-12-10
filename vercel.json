@@ -150,6 +150,18 @@
       "destination": "/api/shop?op=spin&event=:event&city=:city"
     },
     {
+      "source": "/pick/:event/:city/claimed",
+      "destination": "/api/shop?op=pick&event=:event&city=:city&stage=claimed"
+    },
+    {
+      "source": "/pick/:event/:city",
+      "destination": "/api/shop?op=pick&event=:event&city=:city"
+    },
+    {
+      "source": "/api/pick",
+      "destination": "/api/shop?op=pick"
+    },
+    {
       "source": "/api/spin",
       "destination": "/api/shop?op=spin"
     }

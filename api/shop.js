@@ -4,6 +4,7 @@
 //   POST /api/stripe-webhook                    -> Stripe events    (lib/shop/webhook.js)
 //   POST /api/notify                            -> "tell me when restaurants are announced"
 //   GET  /spin/<event>/<city>, POST /api/spin         -> free-coupon spinner (lib/shop/spin.js)
+//   GET  /pick/<event>/<city>, POST /api/pick         -> pick-a-deal lead page (lib/shop/pick.js)
 //   GET  /terms                                 -> passport terms
 //   GET  /reserve?city=...                      -> restaurant sign-up page (lib/shop/reserve.js)
 // The friendly URLs are mapped here in vercel.json.
@@ -16,6 +17,7 @@ import { logEvent } from '../lib/db.js';
 const checkout = async (req, res) => (await import('../lib/shop/checkout.js')).default(req, res);
 const webhook = async (req, res) => (await import('../lib/shop/webhook.js')).default(req, res);
 const notify = async (req, res) => (await import('../lib/shop/notify.js')).default(req, res);
+const pick = async (req, res) => (await import('../lib/shop/pick.js')).default(req, res);
 const reserve = async (req, res) => (await import('../lib/shop/reserve.js')).default(req, res);
 
 export const config = { api: { bodyParser: false } }; // the webhook needs the raw body to check Stripe's signature
@@ -164,7 +166,7 @@ async function route(req, res) {
       : ['That link didn’t work', 'Reply to any BiteBook email with “unsubscribe” and we’ll take care of it.'];
     return res.status(ok ? 200 : 400).send(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:Helvetica,Arial,sans-serif;background:#FBF4E4;color:#1F1A15;padding:40px 20px;text-align:center"><h1 style="font-size:24px">${msg[0]}</h1><p>${msg[1]}</p></body>`);
   }
-  if (op === 'checkout' || op === 'notify' || op === 'spin' || op === 'visit') {
+  if (op === 'checkout' || op === 'notify' || op === 'spin' || op === 'pick' || op === 'visit') {
     // Body parsing is off for this function, so read the small JSON body here
     if (req.method === 'POST' && (req.body === undefined || typeof req.body !== 'object')) {
       let raw = '';
@@ -172,6 +174,7 @@ async function route(req, res) {
       try { req.body = raw ? JSON.parse(raw) : {}; } catch { req.body = {}; }
     }
     if (op === 'spin') return spin(req, res);
+    if (op === 'pick') return pick(req, res);
     if (op === 'visit') {
       // Visit measurement beacons from the buy and spin pages (lib/shop/visits.js)
       const { recordVisit } = await import('../lib/shop/visits.js');

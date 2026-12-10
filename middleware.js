@@ -6,9 +6,10 @@
 // Spin area page (/spin/<event>/<city>/area): the visitor's likely area is picked here from Vercel's rough-location
 // headers (free, already on the request) and passed as ?near=<area>, so each area's page is cached on its own.
 // A visitor can also force an area with ?area=<id> (for checking).
+// Pick-a-deal page (/pick/<event>/<city>, Dec 10) gets the same ?near=<area>.
 import { nearestArea, isArea } from './lib/spin-areas.js';
 
-export const config = { matcher: ['/spin/:event/:city', '/spin/:event/:city/area', '/wings/:city'] };
+export const config = { matcher: ['/spin/:event/:city', '/spin/:event/:city/area', '/pick/:event/:city', '/wings/:city'] };
 
 export default function middleware(request) {
   const url = new URL(request.url);
@@ -17,7 +18,7 @@ export default function middleware(request) {
   // so the ads don't change. ?page=main still shows the previous spin page (for checking or switching back).
   const forward = p[1] === 'spin' && p.length === 4 && url.searchParams.get('page') !== 'main';
   if (forward) url.pathname += '/area';
-  if (p[1] === 'spin' && (p[4] === 'area' || forward)) {
+  if ((p[1] === 'spin' && (p[4] === 'area' || forward)) || (p[1] === 'pick' && p.length === 4)) {
     const city = p[3];
     const asked = (url.searchParams.get('area') || '').toLowerCase();
     const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : NaN; };
