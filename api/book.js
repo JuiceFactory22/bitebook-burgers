@@ -57,6 +57,20 @@ ${bot ? '' : `<script>location.replace(${JSON.stringify(pdf)});</script>`}
 export default async function handler(req, res) {
   await loadLineups(); // wheel + coupons from the backend sheet (lib/restaurants.js)
   const id = String(req.query.id || '').trim();
+  // Design preview (test links only, never on the live site): /book/sample-denver, -nashville, -phoenix
+  const sample = id.match(/^sample-(denver|nashville|phoenix)$/);
+  if (sample && process.env.VERCEL_ENV !== 'production') {
+    const { restaurantsFor } = await import('../lib/restaurants.js');
+    const list = restaurantsFor(sample[1], 'wings');
+    const pdf = await buildPassportPdf({
+      passport: { id: 'bbSAMPLE0000000', city: sample[1], name: 'Sample Buyer', event: 'wings', source: 'stripe' },
+      coupons: list.map((r, i) => ({ token: `sample${i}`, restaurant_id: r.id })),
+    });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', 'inline; filename="BiteBook-Wing-Month-sample.pdf"');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(200).send(Buffer.from(pdf));
+  }
   try {
     const passport = /^bb[A-Za-z0-9]{14}$/.test(id) ? await getPassport(id) : null;
     if (!passport) {
