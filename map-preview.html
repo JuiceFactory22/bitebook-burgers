@@ -14,30 +14,30 @@
 html,body{margin:0;height:100%;background:#f8efdd;color:#1c140f;font:16px/1.45 Inter,system-ui,sans-serif;overflow:hidden}
 #app{position:fixed;inset:0;display:flex;flex-direction:column;max-width:560px;margin:0 auto;background:#f8efdd;overflow:hidden}
 .tag{background:#1c140f;color:#f8efdd;font:600 12px Inter;text-align:center;padding:5px 8px;padding-top:max(5px,env(safe-area-inset-top))}
-.hd{padding:max(14px,env(safe-area-inset-top)) 16px 12px}
-.k{font-weight:700;color:#d9530c;font-size:13px;margin:0 0 4px}
-h1{font:800 27px/1.08 'Bricolage Grotesque',Inter,sans-serif;margin:0}
+.hd{padding:max(10px,env(safe-area-inset-top)) 16px 10px}
+.k{font-weight:700;color:#d9530c;font-size:12.5px;margin:0 0 3px}
+h1{font:800 24px/1.08 'Bricolage Grotesque',Inter,sans-serif;margin:0}
 h1 select{appearance:none;-webkit-appearance:none;border:0;border-bottom:3px solid #f26b1d;border-radius:0;background:none;font:inherit;color:#d9530c;padding:0 18px 0 0;background-image:linear-gradient(45deg,transparent 50%,#d9530c 50%),linear-gradient(135deg,#d9530c 50%,transparent 50%);background-position:calc(100% - 9px) 55%,calc(100% - 3px) 55%;background-size:6px 6px;background-repeat:no-repeat;max-width:100%}
-.sb{display:block;margin:14px 0 0;font-size:13.5px;color:#6b5d50}
+.sb{display:block;margin:12px 0 0;font-size:13.5px;color:#6b5d50}
 .sb select{font:700 14px Inter,sans-serif;color:#1c140f;border:1.5px solid #1c140f;border-radius:8px;background:#fff;padding:5px 6px;margin-left:4px}
 #m{flex:1;min-height:0;border-top:2.5px solid #1c140f;border-bottom:2.5px solid #1c140f;background:#efe3cc}
 #m .leaflet-control-attribution{font-size:9px;background:rgba(248,239,221,.7);pointer-events:none}
 #m .leaflet-tile-pane{filter:grayscale(1) sepia(.5) saturate(1.25) brightness(1.04) contrast(.9)}
-.cards{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 12px 10px;flex:none;scrollbar-width:none}
-.c{flex:0 0 86%;display:grid;grid-template-columns:92px 1fr;gap:12px;align-items:center;background:#fff;border:2px solid #1c140f;border-radius:14px;padding:8px;scroll-snap-align:center;cursor:pointer}
+.cards{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 12px 8px;flex:none;scrollbar-width:none}
+.c{flex:0 0 86%;display:grid;grid-template-columns:76px 1fr;gap:11px;align-items:center;background:#fff;border:2px solid #1c140f;border-radius:14px;padding:7px;scroll-snap-align:center;cursor:pointer}
 .c.on{border-color:#f26b1d;box-shadow:0 0 0 3px rgba(242,107,29,.35)}
-.c .p{width:92px;height:92px;border-radius:10px;overflow:hidden;background:#fff;display:grid;place-items:center}
+.c .p{width:76px;height:76px;border-radius:10px;overflow:hidden;background:#fff;display:grid;place-items:center}
 .c .p img{width:100%;height:100%;object-fit:cover}
 .c .p img.lo{object-fit:contain;width:88%;height:88%}
-.c b.n{display:block;font:800 16px/1.15 'Bricolage Grotesque',sans-serif}
-.c .dl{font-weight:700;color:#d9530c;font-size:14px;line-height:1.25;margin:3px 0}
+.c b.n{display:block;font:800 15px/1.15 'Bricolage Grotesque',sans-serif}
+.c .dl{font-weight:700;color:#d9530c;font-size:13.5px;line-height:1.22;margin:2px 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .c .mt{font-size:12.5px;color:#6b5d50}
 .c .mt a{color:#1c140f;font-weight:700;margin-left:6px}
-.more{flex:none;text-align:right;padding:4px 16px 0}
-.more button{border:0;background:none;padding:6px 0;font:700 13.5px Inter,sans-serif;color:#d9530c;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-.buy{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#1c140f;color:#f8efdd;padding:10px 12px 10px 16px;padding-bottom:max(10px,env(safe-area-inset-bottom));flex:none;position:relative;z-index:1100}
-.buy b{font:800 16px/1.2 'Bricolage Grotesque',sans-serif;color:#fff}
-.buy a{background:linear-gradient(#ff8a3d,#f26b1d);color:#fff;font:800 16px 'Bricolage Grotesque',sans-serif;padding:11px 14px;border-radius:11px;text-decoration:none;box-shadow:0 3px 0 #a63d06;white-space:nowrap}
+.more{flex:none;text-align:right;padding:2px 16px 0}
+.more button{border:0;background:none;padding:5px 0;font:700 13.5px Inter,sans-serif;color:#d9530c;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.buy{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#1c140f;color:#f8efdd;padding:8px 10px 8px 14px;padding-bottom:max(10px,env(safe-area-inset-bottom));flex:none;position:relative;z-index:1100}
+.buy b{font:800 15px/1.2 'Bricolage Grotesque',sans-serif;color:#fff}
+.buy a{background:linear-gradient(#ff8a3d,#f26b1d);color:#fff;font:800 15px 'Bricolage Grotesque',sans-serif;padding:10px 13px;border-radius:11px;text-decoration:none;box-shadow:0 3px 0 #a63d06;white-space:nowrap}
 .tp{position:relative;width:22px;height:22px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#fff;border:2px solid #1c140f;box-shadow:-2px 2px 0 #1c140f}
 .tp .f{position:absolute;inset:2px;border-radius:50%;overflow:hidden;transform:rotate(45deg);background:#fff;display:grid;place-items:center;font:800 12px 'Bricolage Grotesque',sans-serif;color:#e0442a}
 .tp .f img{width:90%;height:90%;object-fit:contain}
@@ -70,8 +70,8 @@ h1 select{appearance:none;-webkit-appearance:none;border:0;border-bottom:3px sol
   <div id="m" role="region" aria-label="Map of wing deals"></div>
   <div class="more"><button type="button" id="seeall"></button></div>
   <div class="cards" id="cards"></div>
-  <div class="buy" id="buy"><b>All <span id="n"></span> deals · $370+ in savings<br><span style="font:600 14px Inter;color:#f8efdd">for $19.99</span></b><a href="https://www.getbitebook.com/wings/denver">Get your book now</a></div>
-  <div class="sheet" id="sheet"><div class="sh"><button type="button" id="shx">← Map</button><b>Every deal</b></div><div class="seg"><button type="button" data-v="near" aria-pressed="true"></button><button type="button" data-v="all" aria-pressed="false"></button></div><div class="sl" id="sl"></div></div>
+  <div class="buy" id="buy"><b>All <span id="n"></span> deals · $370+ in savings for $19.99</b><a href="https://www.getbitebook.com/wings/denver">Get your book now</a></div>
+  <div class="sheet" id="sheet"><div class="sh"><b>Every deal</b><button type="button" id="shx">Map →</button></div><div class="seg"><button type="button" data-v="near" aria-pressed="true"></button><button type="button" data-v="all" aria-pressed="false"></button></div><div class="sl" id="sl"></div></div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
