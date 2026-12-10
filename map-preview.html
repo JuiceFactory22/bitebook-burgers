@@ -15,7 +15,11 @@ html,body{margin:0;height:100%;background:#f8efdd;color:#1c140f;font:16px/1.45 I
 #app{position:fixed;inset:0;display:flex;flex-direction:column;max-width:560px;margin:0 auto;background:#f8efdd;overflow:hidden}
 .tag{background:#1c140f;color:#f8efdd;font:600 12px Inter;text-align:center;padding:5px 8px;padding-top:max(5px,env(safe-area-inset-top))}
 .hd{padding:max(10px,env(safe-area-inset-top)) 16px 10px}
-.k{font-weight:700;color:#d9530c;font-size:12.5px;margin:0 0 3px}
+.k{display:flex;align-items:center;gap:8px;font-weight:700;color:#d9530c;font-size:12.5px;margin:0 0 6px}
+.bb{display:inline-flex;align-items:center;gap:5px;font:800 13px/1 Inter,sans-serif;letter-spacing:.06em;color:#1c140f}
+.bb img{height:18px;width:auto;display:block}
+.bb .o{color:#f26b1d}
+.dv{width:1.5px;height:14px;background:rgba(28,20,15,.3)}
 h1{font:800 24px/1.08 'Bricolage Grotesque',Inter,sans-serif;margin:0}
 h1 select{appearance:none;-webkit-appearance:none;border:0;border-bottom:3px solid #f26b1d;border-radius:0;background:none;font:inherit;color:#d9530c;padding:0 18px 0 0;background-image:linear-gradient(45deg,transparent 50%,#d9530c 50%),linear-gradient(135deg,#d9530c 50%,transparent 50%);background-position:calc(100% - 9px) 55%,calc(100% - 3px) 55%;background-size:6px 6px;background-repeat:no-repeat;max-width:100%}
 .sb{display:block;margin:12px 0 0;font-size:13.5px;color:#6b5d50}
@@ -70,7 +74,7 @@ h1 select{appearance:none;-webkit-appearance:none;border:0;border-bottom:3px sol
 <body>
 <div id="app">
   <div class="hd">
-    <p class="k">Wing Month · Dec 15 – Jan 15</p>
+    <p class="k"><span class="bb"><img src="/brand/logo-mark.png" alt="" width="30" height="20"><span class="o">BITE</span>BOOK</span><span class="dv"></span>Wing Month · Dec 15 – Jan 15</p>
     <h1><span id="hh"></span> <select id="area" aria-label="Where do you eat out most?"><option value="dt">downtown</option><option value="sd">South Denver</option><option value="au">Aurora</option><option value="ar">Arvada &amp; west</option><option value="nd">the north suburbs</option><option value="lt">the Tech Center</option><option value="all">all of Denver</option></select></h1>
     <label class="sb">Show<select id="flt"><option value="all">All deals</option><option value="free">Free wings</option><option value="drink">Wings + a drink</option><option value="off">Money off</option></select></label>
   </div>
