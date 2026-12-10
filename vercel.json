@@ -148,13 +148,16 @@
   ],
   "functions": {
     "api/admin.js": {
-      "maxDuration": 60
+      "maxDuration": 60,
+      "includeFiles": "brand/fonts/**"
     },
     "api/book.js": {
-      "maxDuration": 30
+      "maxDuration": 30,
+      "includeFiles": "brand/fonts/**"
     },
     "api/square-webhook.js": {
-      "maxDuration": 30
+      "maxDuration": 30,
+      "includeFiles": "brand/fonts/**"
     },
     "api/nightly.js": {
       "maxDuration": 300
@@ -163,10 +166,12 @@
       "maxDuration": 10
     },
     "api/kickoff.js": {
-      "maxDuration": 60
+      "maxDuration": 60,
+      "includeFiles": "brand/fonts/**"
     },
     "api/support.js": {
-      "maxDuration": 30
+      "maxDuration": 30,
+      "includeFiles": "brand/fonts/**"
     },
     "api/desk.js": {
       "maxDuration": 60
@@ -176,7 +181,7 @@
     },
     "api/shop.js": {
       "maxDuration": 30,
-      "includeFiles": "reserve-page.html"
+      "includeFiles": "{reserve-page.html,brand/fonts/**}"
     }
   },
   "crons": [
