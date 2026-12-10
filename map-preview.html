@@ -37,9 +37,10 @@ h1 select{appearance:none;-webkit-appearance:none;border:0;border-bottom:3px sol
 .more button{border:0;background:none;padding:5px 0;font:700 13.5px Inter,sans-serif;color:#d9530c;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .buy{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#1c140f;color:#f8efdd;padding:8px 10px 8px 14px;padding-bottom:max(10px,env(safe-area-inset-bottom));flex:none;position:relative;z-index:1100}
 .val{display:flex;flex-direction:column;gap:1px;min-width:0}
-.val .v1{font:600 12px/1.25 Inter,sans-serif;color:#e9dcc6;white-space:nowrap}
-.val .v1 b{color:#fff;font-weight:800}
-.val .v2{font:800 15px/1.1 'Bricolage Grotesque',sans-serif;color:#fff;display:flex;align-items:baseline;gap:6px}
+.val .v1{font:600 14.5px/1.3 Inter,sans-serif;color:#e9dcc6}
+.val .v1 b{color:#ffb547;font-weight:800}
+.val .v1 b.w{color:#fff}
+.val .v2{font:800 17px/1.1 'Bricolage Grotesque',sans-serif;margin-top:2px;color:#fff;display:flex;align-items:baseline;gap:6px}
 .val .v2 b{font-size:26px;color:#ffb547;letter-spacing:-.01em}
 .val .v2 i{font-style:normal;color:#ffb547;font-size:20px;animation:nudge 1.6s ease-in-out infinite}
 @keyframes nudge{0%,100%{transform:translateX(0)}50%{transform:translateX(5px)}}
@@ -76,7 +77,7 @@ h1 select{appearance:none;-webkit-appearance:none;border:0;border-bottom:3px sol
   <div id="m" role="region" aria-label="Map of wing deals"></div>
   <div class="more"><button type="button" id="seeall"></button></div>
   <div class="cards" id="cards"></div>
-  <div class="buy" id="buy"><div class="val"><span class="v1">All <span id="n"></span> deals · <b>$370+</b> in savings</span><span class="v2">for <b>$19.99</b><i aria-hidden="true">→</i></span></div><a href="https://www.getbitebook.com/wings/denver">Get your book now</a></div>
+  <div class="buy" id="buy"><div class="val"><span class="v1"><b class="w">All <span id="n"></span> deals</b> · <b>$370+</b> in savings</span><span class="v2">for <b>$19.99</b><i aria-hidden="true">→</i></span></div><a href="https://www.getbitebook.com/wings/denver">Get your book now</a></div>
   <div class="sheet" id="sheet"><div class="sh"><b>Every deal</b><button type="button" id="shx">Map →</button></div><div class="seg"><button type="button" data-v="near" aria-pressed="true"></button><button type="button" data-v="all" aria-pressed="false"></button></div><div class="sl" id="sl"></div></div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
