@@ -30,10 +30,14 @@ export default async function handler(req, res) {
   // After-redeeming "How was it?" texts (new follow-up flow; does nothing until NURTURE_V2_FROM is set). Cron every 15 minutes.
   if (req.query.job === 'redeemed') {
     if (!fromCron && !admin) return res.status(401).json({ error: 'Not authorized' });
+    // Buyers: "How was it?" email about an hour after each redeemed coupon (lib/followup.js; always on)
+    const { runBuyerFollowups } = await import('../lib/followup.js');
+    const fu = await runBuyerFollowups({ dryRun: admin && req.query.dry === '1' }).catch((e) => ({ error: String(e.message || e) }));
+    if (fu.error) await logEvent('buyer_followup_failed', { error: fu.error.slice(0, 300) });
     const { runRedeemTexts } = await import('../lib/nurture.js');
     const out = await runRedeemTexts({ dryRun: admin && req.query.dry === '1' }).catch((e) => ({ error: String(e.message || e) }));
     if (out.error) await logEvent('nurture_failed', { step: 'v2_rate', error: out.error.slice(0, 300) });
-    return res.json(out);
+    return res.json({ ...out, buyers: fu });
   }
   if (req.query.job === 'nurture') {
     // A separate key that can only start the follow-up run (it can't do anything else on the site)
