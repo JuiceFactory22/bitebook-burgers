@@ -9,6 +9,6 @@ export default function middleware(request) {
   const url = new URL(request.url);
   if (!url.search || url.pathname === '/wings/thanks') return; // thank-you page needs its session_id
   const layout = url.searchParams.get('layout'); // page version (Will, Dec 9: ?layout=map), so each version caches on its own
-  url.search = layout === 'map' ? '?layout=map' : '';
+  url.search = layout === 'map' || layout === 'classic' ? `?layout=${layout}` : ''; // classic = the saved previous page
   return new Response(null, { headers: { 'x-middleware-rewrite': url.toString() } });
 }
