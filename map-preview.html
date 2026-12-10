@@ -36,14 +36,20 @@ h1 select{appearance:none;-webkit-appearance:none;border:0;border-bottom:3px sol
 .more{flex:none;text-align:right;padding:2px 16px 0}
 .more button{border:0;background:none;padding:5px 0;font:700 13.5px Inter,sans-serif;color:#d9530c;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .buy{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#1c140f;color:#f8efdd;padding:8px 10px 8px 14px;padding-bottom:max(10px,env(safe-area-inset-bottom));flex:none;position:relative;z-index:1100}
-.buy b{font:800 15px/1.2 'Bricolage Grotesque',sans-serif;color:#fff}
+.val{display:flex;flex-direction:column;gap:1px;min-width:0}
+.val .v1{font:600 13px/1.25 Inter,sans-serif;color:#e9dcc6}
+.val .v1 b{color:#fff;font-weight:800}
+.val .v2{font:800 15px/1.1 'Bricolage Grotesque',sans-serif;color:#fff;display:flex;align-items:baseline;gap:6px}
+.val .v2 b{font-size:26px;color:#ffb547;letter-spacing:-.01em}
+.val .v2 i{font-style:normal;color:#ffb547;font-size:20px;animation:nudge 1.6s ease-in-out infinite}
+@keyframes nudge{0%,100%{transform:translateX(0)}50%{transform:translateX(5px)}}
 .buy a{background:linear-gradient(#ff8a3d,#f26b1d);color:#fff;font:800 15px 'Bricolage Grotesque',sans-serif;padding:10px 13px;border-radius:11px;text-decoration:none;box-shadow:0 3px 0 #a63d06;white-space:nowrap}
 .tp{position:relative;width:22px;height:22px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#fff;border:2px solid #1c140f;box-shadow:-2px 2px 0 #1c140f}
 .tp .f{position:absolute;inset:2px;border-radius:50%;overflow:hidden;transform:rotate(45deg);background:#fff;display:grid;place-items:center;font:800 12px 'Bricolage Grotesque',sans-serif;color:#e0442a}
 .tp .f img{width:90%;height:90%;object-fit:contain}
 .tp.soon{border-style:dashed}
 .on .tp{border-color:#f26b1d;transform:rotate(-45deg) scale(1.15);box-shadow:0 0 0 5px rgba(242,107,29,.3),-2px 2px 0 #1c140f}
-.lab{position:absolute;left:50%;bottom:calc(100% + 24px);transform:translateX(-50%);background:#1c140f;color:#f8efdd;font:700 12.5px/1.2 Inter,sans-serif;padding:7px 10px;border-radius:10px;white-space:nowrap;box-shadow:2px 2px 0 #f26b1d}
+.lab{position:absolute;left:50%;bottom:calc(100% + 24px);transform:translateX(-50%);background:#1c140f;color:#f8efdd;font:700 12.5px/1.25 Inter,sans-serif;padding:7px 10px;border-radius:10px;width:max-content;max-width:210px;white-space:normal;text-align:center;box-shadow:2px 2px 0 #f26b1d}
 .drop{animation:dr .55s cubic-bezier(.3,1.6,.5,1) both}
 @keyframes dr{from{transform:translateY(-46px);opacity:0}to{transform:none;opacity:1}}
 .me{width:16px;height:16px;border-radius:50%;background:#2f7cf6;border:3px solid #fff;box-shadow:0 0 0 6px rgba(47,124,246,.25)}
@@ -57,7 +63,7 @@ h1 select{appearance:none;-webkit-appearance:none;border:0;border-bottom:3px sol
 .seg button[aria-pressed=true]{background:#1c140f;color:#f8efdd}
 .sl{flex:1;overflow-y:auto;padding:6px 12px 20px;display:flex;flex-direction:column;gap:10px}
 .sl .c{flex:none;width:100%}
-@media (prefers-reduced-motion:reduce){.drop{animation:none}.sheet{transition:none}}
+@media (prefers-reduced-motion:reduce){.drop,.val .v2 i{animation:none}.sheet{transition:none}}
 </style>
 </head>
 <body>
@@ -70,7 +76,7 @@ h1 select{appearance:none;-webkit-appearance:none;border:0;border-bottom:3px sol
   <div id="m" role="region" aria-label="Map of wing deals"></div>
   <div class="more"><button type="button" id="seeall"></button></div>
   <div class="cards" id="cards"></div>
-  <div class="buy" id="buy"><b>All <span id="n"></span> deals · $370+ in savings for $19.99</b><a href="https://www.getbitebook.com/wings/denver">Get your book now</a></div>
+  <div class="buy" id="buy"><div class="val"><span class="v1">All <span id="n"></span> deals · <b>$370+</b> in savings</span><span class="v2">for <b>$19.99</b><i aria-hidden="true">→</i></span></div><a href="https://www.getbitebook.com/wings/denver">Get your book now</a></div>
   <div class="sheet" id="sheet"><div class="sh"><b>Every deal</b><button type="button" id="shx">Map →</button></div><div class="seg"><button type="button" data-v="near" aria-pressed="true"></button><button type="button" data-v="all" aria-pressed="false"></button></div><div class="sl" id="sl"></div></div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -96,7 +102,7 @@ let home=AP.dt,R=5,filter='all',sel=-1,drop=false,mode='near';
 const areaSel=document.getElementById('area');
 const shown=()=>D.filter(x=>filter==='all'||(!x.soon&&x.k[filter]));
 const inR=x=>home&&mi(home[0],home[1],x.lat,x.lng)<=R;
-const sd=d=>d.length>34?d.slice(0,32).trim()+'…':d;
+const sd=d=>d;
 // Every pin shows the restaurant's logo; pins grow as you zoom in
 const size=()=>{const z=map.getZoom();return z>=13?56:z>=12?44:36};
 function icon(x,on){
