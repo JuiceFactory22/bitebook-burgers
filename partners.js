@@ -24,7 +24,8 @@
     '.partners .logo-tile img{max-width:100%;max-height:100%;object-fit:contain}' +
     '.partners .logo-tile.name span{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:1.25rem;line-height:1.05;letter-spacing:-.01em;color:#1c140f;text-align:center;text-wrap:balance}' +
     '.partners-more{text-align:center;margin-top:24px;font-family:"Space Mono",monospace;font-size:.8rem}' +
-    '.partners-more a{color:#f2ac1d}' +
+    '.partners-more a,.partners-more span{color:#f2ac1d;text-decoration:underline}' +
+    '.partners-link{display:block;color:inherit;text-decoration:none}' +
     '@keyframes bb-scroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}' +
     '@media(max-width:620px){.partners .logo-tile{width:150px;height:96px;margin:0 7px}}' +
     '@media(prefers-reduced-motion:reduce){.partners .marquee{animation:none;flex-wrap:wrap;justify-content:center;width:auto;row-gap:14px;padding:0 16px}.partners .marquee .dup{display:none}}';
@@ -86,16 +87,39 @@
     el.hidden = false;
   }
 
+  // Live event strip for a city page: same look, labelled with the event, and the whole strip links to the event page
+  function renderLive(el, city, d) {
+    var list = d.partners.map(function (p) { return { name: p.name, logo: p.logo, city: city }; });
+    var row = list.slice();
+    while (row.length < 12) row = row.concat(list);
+    var html = row.map(function (p, i) { return tile(p, i >= list.length); }).join('') +
+      row.map(function (p) { return tile(p, true); }).join('');
+    el.innerHTML = '<a class="partners-link" href="' + esc(d.url) + '">' +
+      '<div class="partners-head"><div class="k">' + esc(CITY[city] + ' · ' + d.event + ' · ' + list.length + ' restaurants') + '</div>' +
+      '<h2>Restaurants we’ve partnered with</h2></div>' +
+      '<div class="marquee" style="--bb-dur:' + Math.max(30, row.length * 3.5) + 's">' + html + '</div>' +
+      '<div class="partners-more"><span>See every ' + esc(d.event) + ' deal →</span></div></a>';
+    el.hidden = false;
+  }
+
   function start() {
     var els = document.querySelectorAll('[data-partners]');
     if (!els.length) return;
     var st = document.createElement('style');
     st.textContent = css;
     document.head.appendChild(st);
-    fetch('/partners.json', { cache: 'no-cache' })
-      .then(function (r) { return r.json(); })
-      .then(function (d) { els.forEach(function (el) { render(el, d.partners || []); }); })
-      .catch(function () {});
+    var all = fetch('/partners.json', { cache: 'no-cache' }).then(function (r) { return r.json(); }).catch(function () { return {}; });
+    els.forEach(function (el) {
+      var city = el.getAttribute('data-partners');
+      // City pages: the restaurants in the city's event that's on sale now (live sheet), and a tap on the strip opens
+      // that event's page (Will, Dec 8). Falls back to the hand-kept partners.json if the live list can't load.
+      if (city && CITY[city]) {
+        fetch('/api/shop?op=partners&city=' + city).then(function (r) { return r.json(); }).then(function (d) {
+          if (!d || !d.partners || !d.partners.length) throw new Error('none');
+          renderLive(el, city, d);
+        }).catch(function () { all.then(function (d) { render(el, d.partners || []); }); });
+      } else all.then(function (d) { render(el, d.partners || []); });
+    });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
