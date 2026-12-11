@@ -1,4 +1,4 @@
-// Emails the team when a restaurant submits the sign-up or "save your spot" form.
+// Emails the team (and posts to Slack #restaurants) when a restaurant submits the sign-up or "save your spot" form.
 // The forms still send their answers to the Google sheet as before; this is only the alert.
 // To change who gets these emails, edit NOTIFY_TO below.
 //
@@ -11,6 +11,7 @@ import { resolveMx, resolve4 } from 'node:dns/promises';
 import { query, logEvent } from '../lib/db.js';
 import { esc } from '../lib/html.js';
 import { FROM_EMAIL, CITIES } from '../lib/config.js';
+import { slackRestaurantSignup } from '../lib/slack.js';
 
 const NOTIFY_TO = ['carol@getbitebook.com'];
 const UNFINISHED_TO = ['will@getbitebook.com']; // who hears about people who started but didn't finish
@@ -305,6 +306,7 @@ export default async function handler(req, res) {
       body: JSON.stringify({ from: FROM_EMAIL, to: NOTIFY_TO, subject, html, text, ...(EMAIL_RE.test(v.primaryEmail) ? { reply_to: v.primaryEmail } : {}) }),
     });
     const out = await r.json().catch(() => ({}));
+    await slackRestaurantSignup(v, { spot }); // #restaurants (no-op until SLACK_RESTAURANTS_WEBHOOK is set)
     await logEvent('signup_notify', { key, sid, placeId: v.googlePlaceId || null, status: r.status, id: out.id || null, error: r.ok ? null : JSON.stringify(out).slice(0, 200) });
 
     // Welcome email to the restaurant (Wing Month sign-ups only)
