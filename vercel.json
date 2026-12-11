@@ -42,6 +42,10 @@
       "destination": "/api/shop?op=reserve"
     },
     {
+      "source": "/reserve/:event(monthly|coffee)",
+      "destination": "/api/shop?op=reserve&event=:event"
+    },
+    {
       "source": "/desk",
       "destination": "/api/desk"
     },
