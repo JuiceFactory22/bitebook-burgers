@@ -58,6 +58,10 @@
       "destination": "/api/r?t=:token"
     },
     {
+      "source": "/guide/:id",
+      "destination": "/api/book?guide=:id"
+    },
+    {
       "source": "/book/:id",
       "destination": "/api/book?id=:id"
     },
