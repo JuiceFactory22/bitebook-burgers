@@ -2,8 +2,38 @@
 // or manually with ?key=<ADMIN_KEY>&force=1. Sends at most once every 20 hours unless forced.
 import { timingSafeEqual } from 'node:crypto';
 import { query, logEvent } from '../lib/db.js';
-import { CITIES, EVENT, FROM_EMAIL, SUPPORT_EMAIL, SITE_URL } from '../lib/config.js';
-import { RESTAURANTS } from '../lib/restaurants.js';
+import { CITIES, EVENTS, FROM_EMAIL, SUPPORT_EMAIL, SITE_URL } from '../lib/config.js';
+import { restaurantsFor, loadLineups } from '../lib/restaurants.js';
+import { listCharges } from '../lib/stripe.js';
+
+// The event this report covers (header + redemption tables)
+const EVENT = EVENTS.wings;
+
+// Sales come straight from Stripe (the source of truth), never from the passports table:
+// that table also holds free spin-wheel coupons and old Square orders, which inflated the count.
+async function stripeSales() {
+  const since = Math.floor(Date.now() / 1000) - 24 * 3600;
+  const out = { n24: 0, cents24: 0, n: 0, cents: 0, byCity24: {} };
+  let startingAfter;
+  for (let page = 0; page < 30; page++) {
+    const r = await listCharges({ limit: 100, starting_after: startingAfter });
+    for (const c of r.data || []) {
+      if (c.status !== 'succeeded' || !c.paid) continue;
+      const net = c.amount - (c.amount_refunded || 0);
+      if (net <= 0) continue;
+      out.n++; out.cents += net;
+      if (c.created >= since) {
+        out.n24++; out.cents24 += net;
+        const city = (c.metadata && c.metadata.city) || 'other';
+        out.byCity24[city] = (out.byCity24[city] || 0) + 1;
+      }
+    }
+    if (!r.has_more || !r.data?.length) break;
+    startingAfter = r.data[r.data.length - 1].id;
+  }
+  return out;
+}
+const usd = (c) => '$' + (c / 100).toFixed(2);
 import { esc } from '../lib/html.js';
 
 function isAdmin(req) {
@@ -78,15 +108,20 @@ export default async function handler(req, res) {
       if (recent.length) return res.json({ skipped: 'already sent recently' });
     }
 
+    await loadLineups(); // Wing Month restaurants come from the backend sheet
     // Last 24 hours, by restaurant (real passports only)
     const today = await query(`SELECT c.restaurant_id, count(*) AS n FROM coupons c JOIN passports p ON p.id = c.passport_id
       WHERE p.is_test = 0 AND c.redeemed_at > now() - interval '24 hours' GROUP BY c.restaurant_id`);
     const total = await query(`SELECT c.restaurant_id, count(*) AS n FROM coupons c JOIN passports p ON p.id = c.passport_id
       WHERE p.is_test = 0 AND c.redeemed_at IS NOT NULL GROUP BY c.restaurant_id`);
+    let sales = null;
+    let salesError = null;
+    try { sales = await stripeSales(); } catch (e) { salesError = String(e.message || e).slice(0, 160); }
+    // From our database: paid orders not yet emailed (paid Wing Month books go out at kickoff), and free spin coupons
     const books = (await query(`SELECT
-      (SELECT count(*) FROM passports WHERE is_test = 0) AS total,
-      (SELECT count(*) FROM passports WHERE is_test = 0 AND created_at > now() - interval '24 hours') AS new24,
-      (SELECT count(DISTINCT order_id) FROM passports WHERE is_test = 0 AND emailed_at IS NULL) AS unsent`))[0];
+      (SELECT count(DISTINCT order_id) FROM passports WHERE is_test = 0 AND free_restaurant IS NULL AND source <> 'free' AND emailed_at IS NULL) AS unsent,
+      (SELECT count(*) FROM passports WHERE is_test = 0 AND (free_restaurant IS NOT NULL OR source = 'free')) AS free_total,
+      (SELECT count(*) FROM passports WHERE is_test = 0 AND (free_restaurant IS NOT NULL OR source = 'free') AND created_at > now() - interval '24 hours') AS free24`))[0];
     // Restaurant sign-up page (/reserve) activity in the last 24 hours
     const funnel = (await query(`SELECT
       (SELECT count(*) FROM events WHERE kind = 'reserve_visit' AND at > now() - interval '24 hours') AS visits,
@@ -118,7 +153,7 @@ export default async function handler(req, res) {
     const allTotal = total.reduce((s, r) => s + Number(r.n), 0);
 
     const cityBlocks = EVENT.cities.map((id) => CITIES[id]).map((city) => {
-      const list = RESTAURANTS.filter((r) => r.city === city.id && r.active && r.event === 'burger')
+      const list = restaurantsFor(city.id, EVENT.id)
         .map((r) => ({ name: r.name, t: tMap[r.id] || 0, a: aMap[r.id] || 0 }))
         .sort((x, y) => y.t - x.t || y.a - x.a || x.name.localeCompare(y.name));
       const cityToday = list.reduce((s, r) => s + r.t, 0);
@@ -139,7 +174,8 @@ export default async function handler(req, res) {
 <div style="background:#FFFDF7;border:2px solid #1F1A15;border-top:0;border-radius:0 0 12px 12px;padding:16px 18px">
 <div style="display:block;font-size:15px;line-height:1.6">
 <b style="font-size:26px">${todayTotal}</b> redemptions in the last 24 hours · <b>${allTotal}</b> to date<br>
-<b>${books.new24}</b> new books sold in the last 24 hours · <b>${books.total}</b> total${Number(books.unsent) ? ` · <span style="color:#C8371D"><b>${books.unsent}</b> orders not yet emailed</span>` : ''}
+${sales ? `<b>${sales.n24}</b> books sold in the last 24 hours (${usd(sales.cents24)})${sales.n24 ? ' · ' + Object.entries(sales.byCity24).map(([c, n]) => `${esc(CITIES[c]?.name || c)} ${n}`).join(', ') : ''} · <b>${sales.n}</b> sold to date (${usd(sales.cents)}) <span style="color:#5E5246">· from Stripe, after refunds</span>` : `<span style="color:#C8371D">Couldn't read sales from Stripe: ${esc(salesError || '')}</span>`}<br>
+Free spin-wheel coupons given out: ${Number(books.free24)} in the last 24 hours · ${Number(books.free_total)} total <span style="color:#5E5246">(not sales)</span>${Number(books.unsent) ? `<br>${Number(books.unsent)} paid orders waiting to be emailed <span style="color:#5E5246">(paid Wing Month books go out at kickoff)</span>` : ''}
 </div>
 ${cityBlocks}
 <div style="margin:18px 0 0;font-size:14px;line-height:1.6;border-top:1px solid #e6dcc6;padding-top:12px">${fuLine}</div>
