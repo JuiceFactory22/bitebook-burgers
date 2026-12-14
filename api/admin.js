@@ -174,6 +174,37 @@ export default async function handler(req, res) {
         await logEvent('packet_sent', { restaurant: r.id, to, resendId: out.id });
         return res.json({ sent: true, restaurant: r.name, to, id: out.id });
       }
+      case 'packets': {
+        // Wing Month (or any event) staff guides to every Confirmed restaurant with an email (Dec 13).
+        // ?action=packets&event=wings[&city=denver] lists who would get what; add &send=1 to send.
+        // Safe to run again: restaurants already sent a guide for this event are skipped. Stops after ~45s; run again to continue.
+        const { restaurantsFor } = await import('../lib/restaurants.js');
+        await loadLineups(); // the live sheet (Confirmed restaurants, with their contacts), not the old hand-kept list
+        const evId = String(req.query.event || 'wings');
+        const cities = req.query.city ? [String(req.query.city)] : ['denver', 'nashville', 'phoenix'];
+        const sentRows = await query(`SELECT detail FROM events WHERE kind = 'packet_sent' AND at > now() - interval '30 days'`).catch(() => []);
+        const done = new Set(sentRows.map((x) => { try { const d = typeof x.detail === 'string' ? JSON.parse(x.detail) : x.detail;
+          return (d.to || []).some((e) => !/@getbitebook\.com$/i.test(e)) ? d.restaurant : null; } catch { return null; } }));
+        const started = Date.now(), out = [];
+        for (const c of cities) for (const r of restaurantsFor(c, evId)) {
+          const to = [...new Set((r.contacts || []).map((x) => x.email))];
+          const row = { city: c, restaurant: r.name, id: r.id, to, guide: `/guide/${r.id}` };
+          if (done.has(r.id)) { out.push({ ...row, status: 'already sent' }); continue; }
+          if (!to.length) { out.push({ ...row, status: 'no email: send the guide link by text or DM' }); continue; }
+          if (req.query.send !== '1') { out.push({ ...row, status: 'would send' }); continue; }
+          if (Date.now() - started > 45000) { out.push({ ...row, status: 'not yet (time limit): run again' }); continue; }
+          try {
+            const pdf = await buildStaffSheet(r, {});
+            const sent = await sendRestaurantPacket({ to, contactName: r.contacts[0]?.name || '', restaurant: r, pdf, contact: '' });
+            await logEvent('packet_sent', { restaurant: r.id, to, resendId: sent.id, via: 'packets' });
+            done.add(r.id);
+            out.push({ ...row, status: 'sent' });
+          } catch (e) { out.push({ ...row, status: 'FAILED: ' + String(e.message || e).slice(0, 120) }); }
+          await new Promise((ok) => setTimeout(ok, 650));
+        }
+        const count = (k) => out.filter((x) => x.status.startsWith(k)).length;
+        return res.json({ send: req.query.send === '1', sent: count('sent'), wouldSend: count('would'), already: count('already'), noEmail: count('no email'), rows: out });
+      }
       case 'events': {
         const rows = await query('SELECT id, at, kind, detail FROM events ORDER BY id DESC LIMIT 30');
         return res.json(rows);

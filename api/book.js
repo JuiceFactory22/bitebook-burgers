@@ -56,6 +56,19 @@ ${bot ? '' : `<script>location.replace(${JSON.stringify(pdf)});</script>`}
 
 export default async function handler(req, res) {
   await loadLineups(); // wheel + coupons from the backend sheet (lib/restaurants.js)
+  // A restaurant's printable staff guide, for sharing by text or DM: /guide/<restaurant id> (Dec 13)
+  if (req.query.guide) {
+    const { loadLineups, restaurantById } = await import('../lib/restaurants.js');
+    const { buildStaffSheet } = await import('../lib/staffsheet.js');
+    await loadLineups();
+    const r = restaurantById(String(req.query.guide));
+    if (!r || !r.active) return res.status(404).send('Guide not found');
+    const pdf = await buildStaffSheet(r, {});
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="BiteBook-Staff-Guide-${r.name.replace(/[^A-Za-z0-9]+/g, '-')}.pdf"`);
+    res.setHeader('Cache-Control', 'public, s-maxage=300');
+    return res.status(200).send(Buffer.from(pdf));
+  }
   const id = String(req.query.id || '').trim();
   try {
     const passport = /^bb[A-Za-z0-9]{14}$/.test(id) ? await getPassport(id)
