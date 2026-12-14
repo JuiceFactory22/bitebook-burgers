@@ -179,9 +179,10 @@ export default async function handler(req, res) {
         // ?action=packets&event=wings[&city=denver] lists who would get what; add &send=1 to send.
         // Safe to run again: restaurants already sent a guide for this event are skipped. Stops after ~45s; run again to continue.
         const { restaurantsFor } = await import('../lib/restaurants.js');
+        await loadLineups(); // the live sheet (Confirmed restaurants, with their contacts), not the old hand-kept list
         const evId = String(req.query.event || 'wings');
         const cities = req.query.city ? [String(req.query.city)] : ['denver', 'nashville', 'phoenix'];
-        const sentRows = await query(`SELECT detail FROM events WHERE kind = 'packet_sent' AND at > now() - interval '30 days'`);
+        const sentRows = await query(`SELECT detail FROM events WHERE kind = 'packet_sent' AND at > now() - interval '30 days'`).catch(() => []);
         const done = new Set(sentRows.map((x) => { try { const d = typeof x.detail === 'string' ? JSON.parse(x.detail) : x.detail;
           return (d.to || []).some((e) => !/@getbitebook\.com$/i.test(e)) ? d.restaurant : null; } catch { return null; } }));
         const started = Date.now(), out = [];
