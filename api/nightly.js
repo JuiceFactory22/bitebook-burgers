@@ -162,6 +162,11 @@ export default async function handler(req, res) {
       const err = followups.lastFail ? ` <span style="color:#C8371D">Error: ${esc(String((() => { try { return JSON.parse(followups.lastFail.detail || '{}').error; } catch { return ''; } })() || '').slice(0, 120))}</span>` : '';
       return `<b>Follow-ups to spin winners (last 24h):</b> ${parts.length ? parts.join(' · ') : 'none sent'} · ${followups.sales} passport${followups.sales === 1 ? '' : 's'} bought from a follow-up link<br>${runNote}${err}${followups.error ? ` <span style="color:#C8371D">(couldn't read: ${esc(followups.error)})</span>` : ''}`;
     })();
+    // Book link texts (reply BOOK) the carrier delivered or blocked, last 24h (Sam, Dec 14)
+    const bookLinks = (await query(`SELECT count(*) FILTER (WHERE checked_at IS NOT NULL) AS checked,
+        count(*) FILTER (WHERE error LIKE '%30007%') AS blocked,
+        (SELECT count(*) FROM sms_log b WHERE b.kind = 'book_link_backup' AND b.error LIKE '%30007%' AND b.sent_at > now() - interval '24 hours') AS backup_blocked
+      FROM sms_log WHERE kind = 'book_by_text' AND sent_at > now() - interval '24 hours'`).catch(() => [{}]))[0] || {};
     const tMap = Object.fromEntries(today.map((r) => [r.restaurant_id, Number(r.n)]));
     const aMap = Object.fromEntries(total.map((r) => [r.restaurant_id, Number(r.n)]));
     const todayTotal = today.reduce((s, r) => s + Number(r.n), 0);
@@ -194,6 +199,7 @@ Free spin-wheel coupons given out: ${Number(books.free24)} in the last 24 hours 
 </div>
 ${cityBlocks}
 <div style="margin:18px 0 0;font-size:14px;line-height:1.6;border-top:1px solid #e6dcc6;padding-top:12px">${fuLine}</div>
+<div style="margin:12px 0 0;font-size:14px;line-height:1.6;border-top:1px solid #e6dcc6;padding-top:12px"><b>Book link texts (reply BOOK, last 24h):</b> ${Number(bookLinks.checked || 0)} checked · ${Number(bookLinks.blocked || 0) ? `<span style="color:#C8371D">${Number(bookLinks.blocked)} blocked by carriers</span>` : '0 blocked'}${Number(bookLinks.backup_blocked || 0) ? ` · <span style="color:#C8371D">${Number(bookLinks.backup_blocked)} backup text${Number(bookLinks.backup_blocked) === 1 ? '' : 's'} blocked too (see #customer-replies)</span>` : ''}</div>
 <div style="margin:12px 0 0;font-size:14px;line-height:1.6;border-top:1px solid #e6dcc6;padding-top:12px"><b>Restaurant sign-up page (last 24h):</b> ${Number(funnel.visits || 0)} visits · ${Number(funnel.started || 0)} started typing · ${Number(funnel.submitted || 0)} submitted</div>
 <p style="font-size:13px;color:#5E5246;margin:16px 0 0">Live numbers anytime in your dashboard. Undo accidental redemptions there too.</p>
 </div></td></tr></table></td></tr></table></body></html>`;
