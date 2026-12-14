@@ -176,6 +176,28 @@ export default async function handler(req, res) {
         await logEvent('packet_sent', { restaurant: r.id, to, resendId: out.id });
         return res.json({ sent: true, restaurant: r.name, to, id: out.id });
       }
+      case 'emailstatus': {
+        // Did the guide emails arrive? Asks Resend for each packet email sent in the last N hours (Dec 14).
+        // ?action=emailstatus[&hours=6][&offset=0][&limit=40]  -> delivered / bounced / complained / still sending
+        const hours = Math.min(72, Number(req.query.hours) || 6);
+        const offset = Number(req.query.offset) || 0, limit = Math.min(60, Number(req.query.limit) || 40);
+        const evs = await query(`SELECT at, detail FROM events WHERE kind = 'packet_sent' AND at > now() - ($1 || ' hours')::interval ORDER BY at`, [String(hours)]);
+        const all = evs.map((e) => { try { return { at: e.at, ...(typeof e.detail === 'string' ? JSON.parse(e.detail) : e.detail) }; } catch { return null; } })
+          .filter((d) => d && d.resendId && !(d.to || []).every((t) => /@getbitebook\.com$/i.test(t)));
+        const out = [];
+        for (const d of all.slice(offset, offset + limit)) {
+          let status = 'unknown';
+          try {
+            const r = await fetch(`https://api.resend.com/emails/${d.resendId}`, { headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}` } });
+            const j = await r.json();
+            status = j.last_event || (r.ok ? 'unknown' : `error ${r.status}`);
+          } catch (e) { status = 'error ' + String(e.message || e).slice(0, 60); }
+          out.push({ restaurant: d.restaurant, to: d.to, status });
+          await new Promise((ok) => setTimeout(ok, 520)); // Resend allows ~2 requests a second
+        }
+        const count = {}; for (const x of out) count[x.status] = (count[x.status] || 0) + 1;
+        return res.json({ total: all.length, offset, shown: out.length, count, problems: out.filter((x) => !['delivered', 'opened', 'clicked'].includes(x.status)), rows: out });
+      }
       case 'packets': {
         // Wing Month (or any event) staff guides to every Confirmed restaurant with an email (Dec 13).
         // ?action=packets&event=wings[&city=denver] lists who would get what; add &send=1 to send.
