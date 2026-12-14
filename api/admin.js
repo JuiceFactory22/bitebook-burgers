@@ -10,6 +10,7 @@
 //   /api/admin?action=alert-test         Post a test message to Slack #site-alerts
 //   /api/admin?action=nurture-preview&city=denver&step=em1|em2|cpn|sms1|sms2|list|fb|fb_q|fb_thx[&picks=2,3][&restaurant=wing spot][&to=you@x.com or mobile&send=1]
 //                                        See (or send yourself a [TEST] copy of) a spin-winner follow-up email or text
+//   /api/admin?action=buyer-email-preview&kind=confirm|book&city=denver[&to=you@x.com&send=1]  coupon book buyer emails
 import { timingSafeEqual } from 'node:crypto';
 import { query, initSchema, logEvent } from '../lib/db.js';
 import { createPassportsForOrder, undoRedemption, passportLabel } from '../lib/passports.js';
@@ -53,6 +54,23 @@ export default async function handler(req, res) {
         if (req.query.send === '1') return res.json({ restaurant: out.restaurant, subject: out.subject, sent: out.sent });
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         return res.status(200).send(out.html);
+      }
+      case 'buyer-email-preview': {
+        // The coupon book buyer emails (Dec 14): &kind=confirm|book&city=denver[&name=Sam][&to=you@x.com&send=1 sends a [TEST] copy, no PDF]
+        const { buyerEmail } = await import('../lib/nurture.js');
+        const { FROM_EMAIL, SUPPORT_EMAIL } = await import('../lib/config.js');
+        const city = CITIES[String(req.query.city || 'denver')] || CITIES.denver;
+        const ev = EVENTS.wings;
+        const kind = req.query.kind === 'confirm' ? 'confirm' : 'book';
+        const m = await buyerEmail(kind, { name: String(req.query.name || 'Sam'), ev, city, quantity: 1, amountCents: 2999,
+          passports: [{ id: 'bbPreviewCopy0001', city: city.id }], started: kind === 'book' });
+        if (req.query.send === '1' && req.query.to) {
+          const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ from: FROM_EMAIL, to: [String(req.query.to)], reply_to: SUPPORT_EMAIL, subject: `[TEST] ${m.subject}`, html: m.html, text: m.text }) });
+          return res.json({ kind, subject: m.subject, sent: r.ok ? 'sent' : `error ${r.status}` });
+        }
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        return res.status(200).send(m.html);
       }
       case 'alert-test': {
         const result = await slackPost('SLACK_ALERTS_WEBHOOK', ':white_check_mark: Test: #site-alerts is connected. Website problems will show up here.');
