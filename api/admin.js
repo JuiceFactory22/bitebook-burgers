@@ -109,17 +109,17 @@ export default async function handler(req, res) {
         const eventId = EVENTS[String(req.query.event || '')] ? String(req.query.event) : 'burger';
         const pending = await query(
           `SELECT order_id, min(email) AS email, count(*) AS books, min(created_at) AS first
-           FROM passports WHERE emailed_at IS NULL AND is_test = 0 AND ($2::text IS NULL OR city = $2::text)
+           FROM passports WHERE emailed_at IS NULL AND is_test = 0 AND source <> 'free' AND ($2::text IS NULL OR city = $2::text)
              AND COALESCE(to_jsonb(passports)->>'event', 'burger') = $3::text
            GROUP BY order_id ORDER BY first LIMIT $1::int`, [String(limit), city, eventId]);
-        const remaining = await query(`SELECT count(DISTINCT order_id) AS n FROM passports WHERE emailed_at IS NULL AND is_test = 0 AND ($1::text IS NULL OR city = $1::text) AND COALESCE(to_jsonb(passports)->>'event', 'burger') = $2::text`, [city, eventId]);
+        const remaining = await query(`SELECT count(DISTINCT order_id) AS n FROM passports WHERE emailed_at IS NULL AND is_test = 0 AND source <> 'free' AND ($1::text IS NULL OR city = $1::text) AND COALESCE(to_jsonb(passports)->>'event', 'burger') = $2::text`, [city, eventId]);
         if (dry) return res.json({ dryRun: true, wouldSend: pending, totalPendingOrders: Number(remaining[0].n) });
         const results = [];
         for (const row of pending) {
           results.push(await emailOrder(row.order_id));
           await sleep(650); // stay under Resend's rate limit
         }
-        const left = await query(`SELECT count(DISTINCT order_id) AS n FROM passports WHERE emailed_at IS NULL AND is_test = 0 AND ($1::text IS NULL OR city = $1::text) AND COALESCE(to_jsonb(passports)->>'event', 'burger') = $2::text`, [city, eventId]);
+        const left = await query(`SELECT count(DISTINCT order_id) AS n FROM passports WHERE emailed_at IS NULL AND is_test = 0 AND source <> 'free' AND ($1::text IS NULL OR city = $1::text) AND COALESCE(to_jsonb(passports)->>'event', 'burger') = $2::text`, [city, eventId]);
         if (req.query.fmt === 'text') {
           const ok = results.filter((r) => r.status === 'sent').length;
           const bad = results.filter((r) => r.status !== 'sent' && r.status !== 'already_sent');
