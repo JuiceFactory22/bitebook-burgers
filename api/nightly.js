@@ -84,13 +84,24 @@ export default async function handler(req, res) {
       const dry = admin && req.query.dry === '1';
       // Catch-up runs every 10 minutes 12:10-4:00 PM ET (vercel.json, &catchup=1/2/last): only people already due at
       // the noon run (17:00 UTC today) that it didn't reach. See runNurture.
-      const catchup = req.query.catchup ? String(req.query.catchup) : '';
-      const asOf = catchup ? new Date(new Date().setUTCHours(17, 0, 0, 0)) : null;
-      const out = await runNurture({ dryRun: dry, asOf });
-      await logEvent('nurture_run', { catchup: catchup || undefined, checked: out.checked, due: out.due, sent: out.sent.length, remaining: out.remaining, timedOut: out.timedOut, ms: out.ms });
+      // Per-city runs at 11am in the city's own time (Sam, Dec 14: when people plan lunch): &city=<id> runs every 10 minutes (vercel.json). Before
+      // 11am local it does nothing; the 11:00-11:09 run is that city's main run, later ones are its catch-ups
+      // (only what was due at 11am). Without &city: the old all-cities noon ET run.
+      const city = CITIES[req.query.city] ? String(req.query.city) : null;
+      let catchup = req.query.catchup ? String(req.query.catchup) : '';
+      let asOf = catchup ? new Date(new Date().setUTCHours(17, 0, 0, 0)) : null;
+      if (city) {
+        const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: CITIES[city].tz, hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+        const mins = Number(parts.hour) * 60 + Number(parts.minute);
+        if (mins < 11 * 60 || mins >= (city === 'nashville' ? 20 : 21) * 60) return res.json({ city, skipped: 'outside 11am-evening local' });
+        if (mins >= 11 * 60 + 10) { catchup = `${city}`; asOf = new Date(Date.now() - (mins - 11 * 60) * 60000 - new Date().getSeconds() * 1000); }
+      }
+      const out = await runNurture({ dryRun: dry, asOf, city });
+      await logEvent('nurture_run', { city: city || undefined, catchup: catchup || undefined, checked: out.checked, due: out.due, sent: out.sent.length, remaining: out.remaining, timedOut: out.timedOut, ms: out.ms });
       if (!dry) {
-        // Noon always emails the team; a catch-up run only emails when it sent or failed something
-        await reportRun(out, catchup ? { label: 'Catch-up follow-ups', alwaysSend: false } : {})
+        // Noon always emails the team; a catch-up run only emails when it sent or failed something. Per-city runs:
+        // only the city's noon run emails (its catch-ups every 10 minutes would flood the inbox)
+        if (!(city && catchup)) await reportRun(out, catchup ? { label: 'Catch-up follow-ups', alwaysSend: false } : city ? { label: `Follow-ups – ${CITIES[city].name || city} (11am local)` } : {})
           .catch((e) => logEvent('nurture_failed', { step: 'report', error: String(e.message || e).slice(0, 300) }));
         // After the last catch-up, anyone still due will be a day late: warn in #site-alerts
         if (catchup === 'last' && out.remaining > 0) await logEvent('nurture_backlog_failed', { still_due: out.remaining });
