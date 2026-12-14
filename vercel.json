@@ -219,28 +219,24 @@
       "schedule": "0 2 * * *"
     },
     {
-      "path": "/api/nightly?job=nurture",
-      "schedule": "0 17 * * *"
-    },
-    {
       "path": "/api/nightly?job=redeemed",
       "schedule": "*/15 * * * *"
     },
     {
-      "path": "/api/nightly?job=nurture&catchup=1",
-      "schedule": "10,20,30,40,50 17 * * *"
-    },
-    {
-      "path": "/api/nightly?job=nurture&catchup=2",
-      "schedule": "*/10 18-20 * * *"
-    },
-    {
-      "path": "/api/nightly?job=nurture&catchup=last",
-      "schedule": "0 21 * * *"
-    },
-    {
       "path": "/api/nightly?job=inbox",
       "schedule": "5 14-21 * * 1-5"
+    },
+    {
+      "path": "/api/nightly?job=nurture&city=denver",
+      "schedule": "*/10 17-23 * * *"
+    },
+    {
+      "path": "/api/nightly?job=nurture&city=nashville",
+      "schedule": "*/10 17-23 * * *"
+    },
+    {
+      "path": "/api/nightly?job=nurture&city=phoenix",
+      "schedule": "*/10 17-23 * * *"
     }
   ]
 }
