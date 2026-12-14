@@ -68,6 +68,10 @@
       "destination": "/api/lineup?city=:city"
     },
     {
+      "source": "/ref/:code",
+      "destination": "/api/shop?op=ref&c=:code"
+    },
+    {
       "source": "/r/:token",
       "destination": "/api/r?t=:token"
     },
