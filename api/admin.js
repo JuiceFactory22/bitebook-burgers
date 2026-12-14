@@ -20,7 +20,9 @@ import { CITIES, EVENTS, SITE_URL, formatLocal } from '../lib/config.js';
 import { page, esc } from '../lib/html.js';
 import { buildStaffSheet } from '../lib/staffsheet.js';
 import { sendRestaurantPacket } from '../lib/email.js';
-import { findLogos, proxyImage } from '../lib/logos.js';
+// The logo-finder helpers were never added to lib/logos.js; a static import of them stopped this whole file
+// from loading (every admin action failed). Load them only when the logo tools are used (Dec 14).
+const logoTools = async () => { const L = await import('../lib/logos.js'); return { findLogos: L.findLogos, proxyImage: L.proxyImage }; };
 import { unlockKickoff, runKickoff } from '../lib/kickoff.js';
 import { post as slackPost } from '../lib/slack.js';
 
@@ -219,6 +221,8 @@ export default async function handler(req, res) {
         return logosPage(req, res);
       }
       case 'logoimg': {
+        const { proxyImage } = await logoTools();
+        if (!proxyImage) return res.status(501).json({ error: 'Logo tools are not set up' });
         const img = await proxyImage(String(req.query.u || ''));
         if (!img) return res.status(404).send('not found');
         res.setHeader('Content-Type', img.type);
@@ -257,6 +261,8 @@ async function kickoffPage(req, res) {
 async function logosPage(req, res) {
   const key = encodeURIComponent(String(req.query.key));
   const list = RESTAURANTS.filter((r) => r.active && (!req.query.city || r.city === req.query.city));
+  const { findLogos } = await logoTools();
+  if (!findLogos) return res.status(501).json({ error: 'Logo tools are not set up' });
   const results = await Promise.all(list.map(async (r) => ({ r, ...(await findLogos(r.id)) })));
   if (req.query.fmt === 'text') {
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
