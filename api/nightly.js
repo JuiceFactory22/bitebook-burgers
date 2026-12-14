@@ -67,7 +67,11 @@ export default async function handler(req, res) {
     const { runRedeemTexts } = await import('../lib/nurture.js');
     const out = await runRedeemTexts({ dryRun: admin && req.query.dry === '1' }).catch((e) => ({ error: String(e.message || e) }));
     if (out.error) await logEvent('nurture_failed', { step: 'v2_rate', error: out.error.slice(0, 300) });
-    return res.json({ ...out, buyers: fu });
+    // Free-book follow-up for the Dec 13 "wasn't sure it was legit" codes (lib/nurture.js runLegitFollowups)
+    const { runLegitFollowups } = await import('../lib/nurture.js');
+    const legit = await runLegitFollowups({ dryRun: admin && req.query.dry === '1' }).catch((e) => ({ error: String(e.message || e) }));
+    if (legit.error) await logEvent('nurture_failed', { step: 'legit_fu', error: legit.error.slice(0, 300) });
+    return res.json({ ...out, buyers: fu, legit });
   }
   if (req.query.job === 'nurture') {
     // A separate key that can only start the follow-up run (it can't do anything else on the site)
