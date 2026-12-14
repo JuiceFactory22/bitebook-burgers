@@ -26,9 +26,23 @@
       "source": "/spin/:city(denver|nashville|phoenix)",
       "destination": "/spin/wings/:city",
       "permanent": false
+    },
+    {
+      "source": "/wings/:city(denver|nashville|phoenix)/t/list",
+      "destination": "/wings/:city?sc=1&src=nurture-list#all",
+      "permanent": false
+    },
+    {
+      "source": "/wings/:city(denver|nashville|phoenix)/t/:step([a-z0-9_]{2,12})",
+      "destination": "/wings/:city?sc=1&src=nurture-:step#buy",
+      "permanent": false
     }
   ],
   "rewrites": [
+    {
+      "source": "/coupon/:slug",
+      "destination": "/api/book?slug=:slug"
+    },
     {
       "source": "/img/p/:f",
       "destination": "/api/shop?op=photo&f=:f"
