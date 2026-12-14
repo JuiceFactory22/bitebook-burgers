@@ -82,7 +82,7 @@ export default async function handler(req, res) {
     try {
       const { runNurture, reportRun } = await import('../lib/nurture.js');
       const dry = admin && req.query.dry === '1';
-      // Catch-up runs at 12:20 and 12:40 ET (vercel.json, &catchup=1 / &catchup=last): only people already due at
+      // Catch-up runs every 10 minutes 12:10-4:00 PM ET (vercel.json, &catchup=1/2/last): only people already due at
       // the noon run (17:00 UTC today) that it didn't reach. See runNurture.
       const catchup = req.query.catchup ? String(req.query.catchup) : '';
       const asOf = catchup ? new Date(new Date().setUTCHours(17, 0, 0, 0)) : null;
