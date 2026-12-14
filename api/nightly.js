@@ -71,7 +71,11 @@ export default async function handler(req, res) {
     const { runLegitFollowups } = await import('../lib/nurture.js');
     const legit = await runLegitFollowups({ dryRun: admin && req.query.dry === '1' }).catch((e) => ({ error: String(e.message || e) }));
     if (legit.error) await logEvent('nurture_failed', { step: 'legit_fu', error: legit.error.slice(0, 300) });
-    return res.json({ ...out, buyers: fu, legit });
+    // "50% off our next coupon book" launch texts once a new book drops in a city (lib/next-deal.js)
+    const { runNextDeals } = await import('../lib/next-deal.js');
+    const nextDeal = await runNextDeals({ dryRun: admin && req.query.dry === '1' }).catch((e) => ({ error: String(e.message || e) }));
+    if (nextDeal.error) await logEvent('next_deal_failed', { error: nextDeal.error.slice(0, 300) });
+    return res.json({ ...out, buyers: fu, legit, nextDeal });
   }
   if (req.query.job === 'nurture') {
     // A separate key that can only start the follow-up run (it can't do anything else on the site)
