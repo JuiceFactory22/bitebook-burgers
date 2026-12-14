@@ -62,6 +62,7 @@ export default async function handler(req, res) {
   if (sample && process.env.VERCEL_ENV !== 'production') {
     const { restaurantsFor } = await import('../lib/restaurants.js');
     const list = restaurantsFor(sample[1], 'wings');
+    if (req.query.list) return res.json({ count: list.length, names: list.map((r) => r.name) }); // preview check: who is in the sample
     const pdf = await buildPassportPdf({
       passport: { id: 'bbSAMPLE0000000', city: sample[1], name: 'Sample Buyer', event: 'wings', source: 'stripe' },
       coupons: list.map((r, i) => ({ token: `sample${i}`, restaurant_id: r.id })),
