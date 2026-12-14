@@ -2,7 +2,7 @@
 //   /book/<id>        -> a tiny page that opens the PDF right away. It carries the link-preview tags
 //                        (title, dates, BiteBook image), so the link shows a nice card in texts and chats.
 //   /book/<id>?pdf=1  -> the PDF itself
-import { getPassport, ensureCoupons } from '../lib/passports.js';
+import { getPassport, ensureCoupons, passportBySlug } from '../lib/passports.js';
 import { buildPassportPdf } from '../lib/pdf.js';
 import { CITIES, eventOf, SITE_URL } from '../lib/config.js';
 import { page, esc } from '../lib/html.js';
@@ -58,7 +58,8 @@ export default async function handler(req, res) {
   await loadLineups(); // wheel + coupons from the backend sheet (lib/restaurants.js)
   const id = String(req.query.id || '').trim();
   try {
-    const passport = /^bb[A-Za-z0-9]{14}$/.test(id) ? await getPassport(id) : null;
+    const passport = /^bb[A-Za-z0-9]{14}$/.test(id) ? await getPassport(id)
+      : req.query.slug ? await passportBySlug(req.query.slug) : null;
     if (!passport) {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       return res.status(404).send(page({
