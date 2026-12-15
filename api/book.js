@@ -79,7 +79,7 @@ export default async function handler(req, res) {
     const pdf = await buildPassportPdf({
       passport: { id: 'bbSAMPLE0000000', city: sample[1], name: 'Sample Buyer', event: 'wings', source: 'stripe' },
       coupons: list.map((r, i) => ({ token: `sample${i}`, restaurant_id: r.id })),
-      perPage: Number(req.query.per) || 1, // ?per=2, 3 or 4: stacked coupon pages (Dec 14 test)
+      perPage: Number(req.query.per) || 3, // ?per=2, 3 or 4: stacked coupon pages (Dec 14 test)
     });
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', 'inline; filename="BiteBook-Wing-Month-sample.pdf"');
