@@ -166,6 +166,11 @@ async function route(req, res) {
       : ['That link didn’t work', 'Reply to any BiteBook email with “unsubscribe” and we’ll take care of it.'];
     return res.status(ok ? 200 : 400).send(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:Helvetica,Arial,sans-serif;background:#FBF4E4;color:#1F1A15;padding:40px 20px;text-align:center"><h1 style="font-size:24px">${msg[0]}</h1><p>${msg[1]}</p></body>`);
   }
+  if (op === 'rate') {
+    // "Rate your visit" from a coupon in the coupon book (lib/rate.js): our survey first, then Google for 4-5
+    const { ratePage } = await import('../lib/rate.js');
+    return ratePage(req, res);
+  }
   if (op === 'ref') {
     // Referral link from the feedback text (getbitebook.com/ref/<code>, lib/next-deal.js): a new book on sale -> its page
     // with 50% off applied; none yet -> a short signup for "50% off when it drops". POST = that signup.
