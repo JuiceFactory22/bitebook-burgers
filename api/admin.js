@@ -259,7 +259,7 @@ export default async function handler(req, res) {
         return res.json(rows);
       }
       case 'resend': {
-        return res.json(await emailOrder(String(req.query.order || ''), { force: true }));
+        return res.json(await emailOrder(String(req.query.order || ''), { force: true, override: req.query.override === '1' }));
       }
       case 'kickoff': {
         return kickoffPage(req, res);
