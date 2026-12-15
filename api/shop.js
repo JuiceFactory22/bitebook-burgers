@@ -129,7 +129,8 @@ async function route(req, res) {
     const { query: q } = await import('../lib/db.js');
     const id = String(req.query.id || '').slice(0, 80);
     const step = String(req.query.s || 'sms').replace(/[^\w-]/g, '').slice(0, 20);
-    const rows = id ? await q(`SELECT city, event FROM passports WHERE id = $1 AND source = 'free' LIMIT 1`, [id]).catch(() => []) : [];
+    // A buyer's coupon book counts only for the review link (&r= names the restaurant)
+    const rows = id ? await q(`SELECT city, event FROM passports WHERE id = $1 AND (source = 'free' OR ($2 = 'review' AND $3 <> '')) LIMIT 1`, [id, step, String(req.query.r || '')]).catch(() => []) : [];
     const { EVENTS } = await import('../lib/config.js');
     const p = rows[0];
     const ev = p && EVENTS[p.event];
@@ -143,7 +144,8 @@ async function route(req, res) {
     if (p && step === 'review') {
       const [{ loadLineups, restaurantById }, { reviewUrl }] = await Promise.all([import('../lib/restaurants.js'), import('../lib/nurture.js')]);
       await loadLineups();
-      const fr = (await q('SELECT free_restaurant FROM passports WHERE id = $1', [id]).catch(() => []))[0]?.free_restaurant;
+      // &r=<restaurant> (a buyer's after-redeeming text) names the restaurant; else the one the lead won
+      const fr = String(req.query?.r || '').slice(0, 80) || (await q('SELECT free_restaurant FROM passports WHERE id = $1', [id]).catch(() => []))[0]?.free_restaurant;
       const r = restaurantById(fr);
       await (await import('../lib/db.js')).logEvent('review_click', { passport: id, city: p.city, restaurant: fr }).catch(() => {});
       res.setHeader('Cache-Control', 'no-store');
