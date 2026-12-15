@@ -1,6 +1,7 @@
 // Coupon redemption page: getbitebook.com/r/<token>
 // GET shows the coupon; POST (the big Redeem button) redeems it once.
-import { getCoupon, redeemCoupon, getPassport } from '../lib/passports.js';
+import { getCoupon, redeemCoupon, getPassport, redemptionCount } from '../lib/passports.js';
+import { slackRedemption } from '../lib/slack.js';
 import { syncRedemption } from '../lib/ghl.js';
 import { restaurantById, loadLineups } from '../lib/restaurants.js';
 import { CITIES, eventOf, eventWindow, formatLocal, SUPPORT_EMAIL } from '../lib/config.js';
@@ -157,6 +158,14 @@ export default async function handler(req, res) {
       const done = await redeemCoupon(token);
       if (done) {
         await logEvent('redeem', { token, restaurant: r.id, passport: c.passport_id });
+        // Slack #redemptions with this person's count this event. Never blocks the staff page.
+        try {
+          const [p, n] = await Promise.all([getPassport(c.passport_id), redemptionCount(c.passport_id)]);
+          await Promise.race([slackRedemption({
+            cityName: CITIES[c.city]?.name || c.city, eventName: ev.name, name: p?.name, phone: p?.phone, restaurant: r.name,
+            count: n.redeemed, total: n.total, kind: n.has_book ? 'book buyer' : 'free spin coupon', test: isTest,
+          }), new Promise((ok) => setTimeout(ok, 4000))]);
+        } catch (e) { console.error('Slack redemption', e); }
         // GHL: redemption fields + "new redemption" tag (starts the feedback text). Never blocks the staff page.
         if (!isTest) {
           try {
