@@ -2,8 +2,38 @@
 // or manually with ?key=<ADMIN_KEY>&force=1. Sends at most once every 20 hours unless forced.
 import { timingSafeEqual } from 'node:crypto';
 import { query, logEvent } from '../lib/db.js';
-import { CITIES, EVENT, FROM_EMAIL, SUPPORT_EMAIL, SITE_URL } from '../lib/config.js';
-import { RESTAURANTS } from '../lib/restaurants.js';
+import { CITIES, EVENTS, FROM_EMAIL, SUPPORT_EMAIL, SITE_URL } from '../lib/config.js';
+import { restaurantsFor, loadLineups } from '../lib/restaurants.js';
+import { listCharges } from '../lib/stripe.js';
+
+// The event this report covers (header + redemption tables)
+const EVENT = EVENTS.wings;
+
+// Sales come straight from Stripe (the source of truth), never from the passports table:
+// that table also holds free spin-wheel coupons and old Square orders, which inflated the count.
+async function stripeSales() {
+  const since = Math.floor(Date.now() / 1000) - 24 * 3600;
+  const out = { n24: 0, cents24: 0, n: 0, cents: 0, byCity24: {} };
+  let startingAfter;
+  for (let page = 0; page < 30; page++) {
+    const r = await listCharges({ limit: 100, starting_after: startingAfter });
+    for (const c of r.data || []) {
+      if (c.status !== 'succeeded' || !c.paid) continue;
+      const net = c.amount - (c.amount_refunded || 0);
+      if (net <= 0) continue;
+      out.n++; out.cents += net;
+      if (c.created >= since) {
+        out.n24++; out.cents24 += net;
+        const city = (c.metadata && c.metadata.city) || 'other';
+        out.byCity24[city] = (out.byCity24[city] || 0) + 1;
+      }
+    }
+    if (!r.has_more || !r.data?.length) break;
+    startingAfter = r.data[r.data.length - 1].id;
+  }
+  return out;
+}
+const usd = (c) => '$' + (c / 100).toFixed(2);
 import { esc } from '../lib/html.js';
 
 function isAdmin(req) {
@@ -37,7 +67,15 @@ export default async function handler(req, res) {
     const { runRedeemTexts } = await import('../lib/nurture.js');
     const out = await runRedeemTexts({ dryRun: admin && req.query.dry === '1' }).catch((e) => ({ error: String(e.message || e) }));
     if (out.error) await logEvent('nurture_failed', { step: 'v2_rate', error: out.error.slice(0, 300) });
-    return res.json({ ...out, buyers: fu });
+    // Free-book follow-up for the Dec 13 "wasn't sure it was legit" codes (lib/nurture.js runLegitFollowups)
+    const { runLegitFollowups } = await import('../lib/nurture.js');
+    const legit = await runLegitFollowups({ dryRun: admin && req.query.dry === '1' }).catch((e) => ({ error: String(e.message || e) }));
+    if (legit.error) await logEvent('nurture_failed', { step: 'legit_fu', error: legit.error.slice(0, 300) });
+    // "50% off our next coupon book" launch texts once a new book drops in a city (lib/next-deal.js)
+    const { runNextDeals } = await import('../lib/next-deal.js');
+    const nextDeal = await runNextDeals({ dryRun: admin && req.query.dry === '1' }).catch((e) => ({ error: String(e.message || e) }));
+    if (nextDeal.error) await logEvent('next_deal_failed', { error: nextDeal.error.slice(0, 300) });
+    return res.json({ ...out, buyers: fu, legit, nextDeal });
   }
   if (req.query.job === 'nurture') {
     // A separate key that can only start the follow-up run (it can't do anything else on the site)
@@ -48,15 +86,26 @@ export default async function handler(req, res) {
     try {
       const { runNurture, reportRun } = await import('../lib/nurture.js');
       const dry = admin && req.query.dry === '1';
-      // Catch-up runs at 12:20 and 12:40 ET (vercel.json, &catchup=1 / &catchup=last): only people already due at
+      // Catch-up runs every 10 minutes 12:10-4:00 PM ET (vercel.json, &catchup=1/2/last): only people already due at
       // the noon run (17:00 UTC today) that it didn't reach. See runNurture.
-      const catchup = req.query.catchup ? String(req.query.catchup) : '';
-      const asOf = catchup ? new Date(new Date().setUTCHours(17, 0, 0, 0)) : null;
-      const out = await runNurture({ dryRun: dry, asOf });
-      await logEvent('nurture_run', { catchup: catchup || undefined, checked: out.checked, due: out.due, sent: out.sent.length, remaining: out.remaining, timedOut: out.timedOut, ms: out.ms });
+      // Per-city runs at 11am in the city's own time (Sam, Dec 14: when people plan lunch): &city=<id> runs every 10 minutes (vercel.json). Before
+      // 11am local it does nothing; the 11:00-11:09 run is that city's main run, later ones are its catch-ups
+      // (only what was due at 11am). Without &city: the old all-cities noon ET run.
+      const city = CITIES[req.query.city] ? String(req.query.city) : null;
+      let catchup = req.query.catchup ? String(req.query.catchup) : '';
+      let asOf = catchup ? new Date(new Date().setUTCHours(17, 0, 0, 0)) : null;
+      if (city) {
+        const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: CITIES[city].tz, hour: 'numeric', minute: 'numeric', hourCycle: 'h23' }).formatToParts(new Date()).map((x) => [x.type, x.value]));
+        const mins = Number(parts.hour) * 60 + Number(parts.minute);
+        if (mins < 11 * 60 || mins >= (city === 'nashville' ? 20 : 21) * 60) return res.json({ city, skipped: 'outside 11am-evening local' });
+        if (mins >= 11 * 60 + 10) { catchup = `${city}`; asOf = new Date(Date.now() - (mins - 11 * 60) * 60000 - new Date().getSeconds() * 1000); }
+      }
+      const out = await runNurture({ dryRun: dry, asOf, city });
+      await logEvent('nurture_run', { city: city || undefined, catchup: catchup || undefined, checked: out.checked, due: out.due, sent: out.sent.length, remaining: out.remaining, timedOut: out.timedOut, ms: out.ms });
       if (!dry) {
-        // Noon always emails the team; a catch-up run only emails when it sent or failed something
-        await reportRun(out, catchup ? { label: 'Catch-up follow-ups', alwaysSend: false } : {})
+        // Noon always emails the team; a catch-up run only emails when it sent or failed something. Per-city runs:
+        // only the city's noon run emails (its catch-ups every 10 minutes would flood the inbox)
+        if (!(city && catchup)) await reportRun(out, catchup ? { label: 'Catch-up follow-ups', alwaysSend: false } : city ? { label: `Follow-ups – ${CITIES[city].name || city} (11am local)` } : {})
           .catch((e) => logEvent('nurture_failed', { step: 'report', error: String(e.message || e).slice(0, 300) }));
         // After the last catch-up, anyone still due will be a day late: warn in #site-alerts
         if (catchup === 'last' && out.remaining > 0) await logEvent('nurture_backlog_failed', { still_due: out.remaining });
@@ -78,15 +127,20 @@ export default async function handler(req, res) {
       if (recent.length) return res.json({ skipped: 'already sent recently' });
     }
 
+    await loadLineups(); // Wing Month restaurants come from the backend sheet
     // Last 24 hours, by restaurant (real passports only)
     const today = await query(`SELECT c.restaurant_id, count(*) AS n FROM coupons c JOIN passports p ON p.id = c.passport_id
       WHERE p.is_test = 0 AND c.redeemed_at > now() - interval '24 hours' GROUP BY c.restaurant_id`);
     const total = await query(`SELECT c.restaurant_id, count(*) AS n FROM coupons c JOIN passports p ON p.id = c.passport_id
       WHERE p.is_test = 0 AND c.redeemed_at IS NOT NULL GROUP BY c.restaurant_id`);
+    let sales = null;
+    let salesError = null;
+    try { sales = await stripeSales(); } catch (e) { salesError = String(e.message || e).slice(0, 160); }
+    // From our database: paid orders not yet emailed (paid Wing Month books go out at kickoff), and free spin coupons
     const books = (await query(`SELECT
-      (SELECT count(*) FROM passports WHERE is_test = 0) AS total,
-      (SELECT count(*) FROM passports WHERE is_test = 0 AND created_at > now() - interval '24 hours') AS new24,
-      (SELECT count(DISTINCT order_id) FROM passports WHERE is_test = 0 AND emailed_at IS NULL) AS unsent`))[0];
+      (SELECT count(DISTINCT order_id) FROM passports WHERE is_test = 0 AND free_restaurant IS NULL AND source <> 'free' AND emailed_at IS NULL) AS unsent,
+      (SELECT count(*) FROM passports WHERE is_test = 0 AND (free_restaurant IS NOT NULL OR source = 'free')) AS free_total,
+      (SELECT count(*) FROM passports WHERE is_test = 0 AND (free_restaurant IS NOT NULL OR source = 'free') AND created_at > now() - interval '24 hours') AS free24`))[0];
     // Restaurant sign-up page (/reserve) activity in the last 24 hours
     const funnel = (await query(`SELECT
       (SELECT count(*) FROM events WHERE kind = 'reserve_visit' AND at > now() - interval '24 hours') AS visits,
@@ -112,13 +166,18 @@ export default async function handler(req, res) {
       const err = followups.lastFail ? ` <span style="color:#C8371D">Error: ${esc(String((() => { try { return JSON.parse(followups.lastFail.detail || '{}').error; } catch { return ''; } })() || '').slice(0, 120))}</span>` : '';
       return `<b>Follow-ups to spin winners (last 24h):</b> ${parts.length ? parts.join(' · ') : 'none sent'} · ${followups.sales} passport${followups.sales === 1 ? '' : 's'} bought from a follow-up link<br>${runNote}${err}${followups.error ? ` <span style="color:#C8371D">(couldn't read: ${esc(followups.error)})</span>` : ''}`;
     })();
+    // Book link texts (reply BOOK) the carrier delivered or blocked, last 24h (Sam, Dec 14)
+    const bookLinks = (await query(`SELECT count(*) FILTER (WHERE checked_at IS NOT NULL) AS checked,
+        count(*) FILTER (WHERE error LIKE '%30007%') AS blocked,
+        (SELECT count(*) FROM sms_log b WHERE b.kind = 'book_link_backup' AND b.error LIKE '%30007%' AND b.sent_at > now() - interval '24 hours') AS backup_blocked
+      FROM sms_log WHERE kind = 'book_by_text' AND sent_at > now() - interval '24 hours'`).catch(() => [{}]))[0] || {};
     const tMap = Object.fromEntries(today.map((r) => [r.restaurant_id, Number(r.n)]));
     const aMap = Object.fromEntries(total.map((r) => [r.restaurant_id, Number(r.n)]));
     const todayTotal = today.reduce((s, r) => s + Number(r.n), 0);
     const allTotal = total.reduce((s, r) => s + Number(r.n), 0);
 
     const cityBlocks = EVENT.cities.map((id) => CITIES[id]).map((city) => {
-      const list = RESTAURANTS.filter((r) => r.city === city.id && r.active && r.event === 'burger')
+      const list = restaurantsFor(city.id, EVENT.id)
         .map((r) => ({ name: r.name, t: tMap[r.id] || 0, a: aMap[r.id] || 0 }))
         .sort((x, y) => y.t - x.t || y.a - x.a || x.name.localeCompare(y.name));
       const cityToday = list.reduce((s, r) => s + r.t, 0);
@@ -139,10 +198,12 @@ export default async function handler(req, res) {
 <div style="background:#FFFDF7;border:2px solid #1F1A15;border-top:0;border-radius:0 0 12px 12px;padding:16px 18px">
 <div style="display:block;font-size:15px;line-height:1.6">
 <b style="font-size:26px">${todayTotal}</b> redemptions in the last 24 hours · <b>${allTotal}</b> to date<br>
-<b>${books.new24}</b> new books sold in the last 24 hours · <b>${books.total}</b> total${Number(books.unsent) ? ` · <span style="color:#C8371D"><b>${books.unsent}</b> orders not yet emailed</span>` : ''}
+${sales ? `<b>${sales.n24}</b> books sold in the last 24 hours (${usd(sales.cents24)})${sales.n24 ? ' · ' + Object.entries(sales.byCity24).map(([c, n]) => `${esc(CITIES[c]?.name || c)} ${n}`).join(', ') : ''} · <b>${sales.n}</b> sold to date (${usd(sales.cents)}) <span style="color:#5E5246">· from Stripe, after refunds</span>` : `<span style="color:#C8371D">Couldn't read sales from Stripe: ${esc(salesError || '')}</span>`}<br>
+Free spin-wheel coupons given out: ${Number(books.free24)} in the last 24 hours · ${Number(books.free_total)} total <span style="color:#5E5246">(not sales)</span>${Number(books.unsent) ? `<br>${Number(books.unsent)} paid orders waiting to be emailed <span style="color:#5E5246">(paid Wing Month books go out at kickoff)</span>` : ''}
 </div>
 ${cityBlocks}
 <div style="margin:18px 0 0;font-size:14px;line-height:1.6;border-top:1px solid #e6dcc6;padding-top:12px">${fuLine}</div>
+<div style="margin:12px 0 0;font-size:14px;line-height:1.6;border-top:1px solid #e6dcc6;padding-top:12px"><b>Book link texts (reply BOOK, last 24h):</b> ${Number(bookLinks.checked || 0)} checked · ${Number(bookLinks.blocked || 0) ? `<span style="color:#C8371D">${Number(bookLinks.blocked)} blocked by carriers</span>` : '0 blocked'}${Number(bookLinks.backup_blocked || 0) ? ` · <span style="color:#C8371D">${Number(bookLinks.backup_blocked)} backup text${Number(bookLinks.backup_blocked) === 1 ? '' : 's'} blocked too (see #customer-replies)</span>` : ''}</div>
 <div style="margin:12px 0 0;font-size:14px;line-height:1.6;border-top:1px solid #e6dcc6;padding-top:12px"><b>Restaurant sign-up page (last 24h):</b> ${Number(funnel.visits || 0)} visits · ${Number(funnel.started || 0)} started typing · ${Number(funnel.submitted || 0)} submitted</div>
 <p style="font-size:13px;color:#5E5246;margin:16px 0 0">Live numbers anytime in your dashboard. Undo accidental redemptions there too.</p>
 </div></td></tr></table></td></tr></table></body></html>`;

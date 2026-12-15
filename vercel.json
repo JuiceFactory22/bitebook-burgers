@@ -26,9 +26,23 @@
       "source": "/spin/:city(denver|nashville|phoenix)",
       "destination": "/spin/wings/:city",
       "permanent": false
+    },
+    {
+      "source": "/wings/:city(denver|nashville|phoenix)/t/list",
+      "destination": "/wings/:city?sc=1&src=nurture-list#all",
+      "permanent": false
+    },
+    {
+      "source": "/wings/:city(denver|nashville|phoenix)/t/:step([a-z0-9_]{2,12})",
+      "destination": "/wings/:city?sc=1&src=nurture-:step#buy",
+      "permanent": false
     }
   ],
   "rewrites": [
+    {
+      "source": "/coupon/:slug",
+      "destination": "/api/book?slug=:slug"
+    },
     {
       "source": "/img/p/:f",
       "destination": "/api/shop?op=photo&f=:f"
@@ -54,8 +68,16 @@
       "destination": "/api/lineup?city=:city"
     },
     {
+      "source": "/ref/:code",
+      "destination": "/api/shop?op=ref&c=:code"
+    },
+    {
       "source": "/r/:token",
       "destination": "/api/r?t=:token"
+    },
+    {
+      "source": "/guide/:id",
+      "destination": "/api/book?guide=:id"
     },
     {
       "source": "/book/:id",
@@ -134,12 +156,32 @@
       "destination": "/api/shop?op=page&event=:event&city=thanks&from=:city&via=spin"
     },
     {
+      "source": "/spin/:event/:city/area/:stage(won|claimed)",
+      "destination": "/api/shop?op=spin&event=:event&city=:city&stage=:stage&v=area"
+    },
+    {
+      "source": "/spin/:event/:city/area",
+      "destination": "/api/shop?op=spin&event=:event&city=:city&v=area"
+    },
+    {
       "source": "/spin/:event/:city/:stage(won|claimed)",
       "destination": "/api/shop?op=spin&event=:event&city=:city&stage=:stage"
     },
     {
       "source": "/spin/:event/:city",
       "destination": "/api/shop?op=spin&event=:event&city=:city"
+    },
+    {
+      "source": "/pick/:event/:city/claimed",
+      "destination": "/api/shop?op=pick&event=:event&city=:city&stage=claimed"
+    },
+    {
+      "source": "/pick/:event/:city",
+      "destination": "/api/shop?op=pick&event=:event&city=:city"
+    },
+    {
+      "source": "/api/pick",
+      "destination": "/api/shop?op=pick"
     },
     {
       "source": "/api/spin",
@@ -190,24 +232,24 @@
       "schedule": "0 2 * * *"
     },
     {
-      "path": "/api/nightly?job=nurture",
-      "schedule": "0 17 * * *"
-    },
-    {
       "path": "/api/nightly?job=redeemed",
       "schedule": "*/15 * * * *"
     },
     {
-      "path": "/api/nightly?job=nurture&catchup=1",
-      "schedule": "20 17 * * *"
-    },
-    {
-      "path": "/api/nightly?job=nurture&catchup=last",
-      "schedule": "40 17 * * *"
-    },
-    {
       "path": "/api/nightly?job=inbox",
       "schedule": "5 14-21 * * 1-5"
+    },
+    {
+      "path": "/api/nightly?job=nurture&city=denver",
+      "schedule": "*/10 17-23 * * *"
+    },
+    {
+      "path": "/api/nightly?job=nurture&city=nashville",
+      "schedule": "*/10 17-23 * * *"
+    },
+    {
+      "path": "/api/nightly?job=nurture&city=phoenix",
+      "schedule": "*/10 17-23 * * *"
     }
   ]
 }

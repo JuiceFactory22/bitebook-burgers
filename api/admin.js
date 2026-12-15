@@ -10,6 +10,7 @@
 //   /api/admin?action=alert-test         Post a test message to Slack #site-alerts
 //   /api/admin?action=nurture-preview&city=denver&step=em1|em2|cpn|sms1|sms2|list|fb|fb_q|fb_thx[&picks=2,3][&restaurant=wing spot][&to=you@x.com or mobile&send=1]
 //                                        See (or send yourself a [TEST] copy of) a spin-winner follow-up email or text
+//   /api/admin?action=buyer-email-preview&kind=confirm|book&city=denver[&to=you@x.com&send=1]  coupon book buyer emails
 import { timingSafeEqual } from 'node:crypto';
 import { query, initSchema, logEvent } from '../lib/db.js';
 import { createPassportsForOrder, undoRedemption, passportLabel } from '../lib/passports.js';
@@ -20,7 +21,9 @@ import { CITIES, EVENTS, SITE_URL, formatLocal } from '../lib/config.js';
 import { page, esc } from '../lib/html.js';
 import { buildStaffSheet } from '../lib/staffsheet.js';
 import { sendRestaurantPacket } from '../lib/email.js';
-import { findLogos, proxyImage } from '../lib/logos.js';
+// The logo-finder helpers were never added to lib/logos.js; a static import of them stopped this whole file
+// from loading (every admin action failed). Load them only when the logo tools are used (Dec 14).
+const logoTools = async () => { const L = await import('../lib/logos.js'); return { findLogos: L.findLogos, proxyImage: L.proxyImage }; };
 import { unlockKickoff, runKickoff } from '../lib/kickoff.js';
 import { post as slackPost } from '../lib/slack.js';
 
@@ -51,6 +54,23 @@ export default async function handler(req, res) {
         if (req.query.send === '1') return res.json({ restaurant: out.restaurant, subject: out.subject, sent: out.sent });
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         return res.status(200).send(out.html);
+      }
+      case 'buyer-email-preview': {
+        // The coupon book buyer emails (Dec 14): &kind=confirm|book&city=denver[&name=Sam][&to=you@x.com&send=1 sends a [TEST] copy, no PDF]
+        const { buyerEmail } = await import('../lib/nurture.js');
+        const { FROM_EMAIL, SUPPORT_EMAIL } = await import('../lib/config.js');
+        const city = CITIES[String(req.query.city || 'denver')] || CITIES.denver;
+        const ev = EVENTS.wings;
+        const kind = req.query.kind === 'confirm' ? 'confirm' : 'book';
+        const m = await buyerEmail(kind, { name: String(req.query.name || 'Sam'), ev, city, quantity: 1, amountCents: 2999,
+          passports: [{ id: 'bbPreviewCopy0001', city: city.id }], started: kind === 'book' });
+        if (req.query.send === '1' && req.query.to) {
+          const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ from: FROM_EMAIL, to: [String(req.query.to)], reply_to: SUPPORT_EMAIL, subject: `[TEST] ${m.subject}`, html: m.html, text: m.text }) });
+          return res.json({ kind, subject: m.subject, sent: r.ok ? 'sent' : `error ${r.status}` });
+        }
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        return res.status(200).send(m.html);
       }
       case 'alert-test': {
         const result = await slackPost('SLACK_ALERTS_WEBHOOK', ':white_check_mark: Test: #site-alerts is connected. Website problems will show up here.');
@@ -109,17 +129,17 @@ export default async function handler(req, res) {
         const eventId = EVENTS[String(req.query.event || '')] ? String(req.query.event) : 'burger';
         const pending = await query(
           `SELECT order_id, min(email) AS email, count(*) AS books, min(created_at) AS first
-           FROM passports WHERE emailed_at IS NULL AND is_test = 0 AND ($2::text IS NULL OR city = $2::text)
+           FROM passports WHERE emailed_at IS NULL AND is_test = 0 AND source <> 'free' AND ($2::text IS NULL OR city = $2::text)
              AND COALESCE(to_jsonb(passports)->>'event', 'burger') = $3::text
            GROUP BY order_id ORDER BY first LIMIT $1::int`, [String(limit), city, eventId]);
-        const remaining = await query(`SELECT count(DISTINCT order_id) AS n FROM passports WHERE emailed_at IS NULL AND is_test = 0 AND ($1::text IS NULL OR city = $1::text) AND COALESCE(to_jsonb(passports)->>'event', 'burger') = $2::text`, [city, eventId]);
+        const remaining = await query(`SELECT count(DISTINCT order_id) AS n FROM passports WHERE emailed_at IS NULL AND is_test = 0 AND source <> 'free' AND ($1::text IS NULL OR city = $1::text) AND COALESCE(to_jsonb(passports)->>'event', 'burger') = $2::text`, [city, eventId]);
         if (dry) return res.json({ dryRun: true, wouldSend: pending, totalPendingOrders: Number(remaining[0].n) });
         const results = [];
         for (const row of pending) {
           results.push(await emailOrder(row.order_id));
           await sleep(650); // stay under Resend's rate limit
         }
-        const left = await query(`SELECT count(DISTINCT order_id) AS n FROM passports WHERE emailed_at IS NULL AND is_test = 0 AND ($1::text IS NULL OR city = $1::text) AND COALESCE(to_jsonb(passports)->>'event', 'burger') = $2::text`, [city, eventId]);
+        const left = await query(`SELECT count(DISTINCT order_id) AS n FROM passports WHERE emailed_at IS NULL AND is_test = 0 AND source <> 'free' AND ($1::text IS NULL OR city = $1::text) AND COALESCE(to_jsonb(passports)->>'event', 'burger') = $2::text`, [city, eventId]);
         if (req.query.fmt === 'text') {
           const ok = results.filter((r) => r.status === 'sent').length;
           const bad = results.filter((r) => r.status !== 'sent' && r.status !== 'already_sent');
@@ -174,6 +194,59 @@ export default async function handler(req, res) {
         await logEvent('packet_sent', { restaurant: r.id, to, resendId: out.id });
         return res.json({ sent: true, restaurant: r.name, to, id: out.id });
       }
+      case 'emailstatus': {
+        // Did the guide emails arrive? Asks Resend for each packet email sent in the last N hours (Dec 14).
+        // ?action=emailstatus[&hours=6][&offset=0][&limit=40]  -> delivered / bounced / complained / still sending
+        const hours = Math.min(72, Number(req.query.hours) || 6);
+        const offset = Number(req.query.offset) || 0, limit = Math.min(60, Number(req.query.limit) || 40);
+        const evs = await query(`SELECT at, detail FROM events WHERE kind = 'packet_sent' AND at > now() - ($1 || ' hours')::interval ORDER BY at`, [String(hours)]);
+        const all = evs.map((e) => { try { return { at: e.at, ...(typeof e.detail === 'string' ? JSON.parse(e.detail) : e.detail) }; } catch { return null; } })
+          .filter((d) => d && d.resendId && !(d.to || []).every((t) => /@getbitebook\.com$/i.test(t)));
+        const out = [];
+        for (const d of all.slice(offset, offset + limit)) {
+          let status = 'unknown';
+          try {
+            const r = await fetch(`https://api.resend.com/emails/${d.resendId}`, { headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}` } });
+            const j = await r.json();
+            status = j.last_event || (r.ok ? 'unknown' : `error ${r.status}`);
+          } catch (e) { status = 'error ' + String(e.message || e).slice(0, 60); }
+          out.push({ restaurant: d.restaurant, to: d.to, status });
+          await new Promise((ok) => setTimeout(ok, 520)); // Resend allows ~2 requests a second
+        }
+        const count = {}; for (const x of out) count[x.status] = (count[x.status] || 0) + 1;
+        return res.json({ total: all.length, offset, shown: out.length, count, problems: out.filter((x) => !['delivered', 'opened', 'clicked'].includes(x.status)), rows: out });
+      }
+      case 'packets': {
+        // Wing Month (or any event) staff guides to every Confirmed restaurant with an email (Dec 13).
+        // ?action=packets&event=wings[&city=denver] lists who would get what; add &send=1 to send.
+        // Safe to run again: restaurants already sent a guide for this event are skipped. Stops after ~45s; run again to continue.
+        const { restaurantsFor } = await import('../lib/restaurants.js');
+        await loadLineups(); // the live sheet (Confirmed restaurants, with their contacts), not the old hand-kept list
+        const evId = String(req.query.event || 'wings');
+        const cities = req.query.city ? [String(req.query.city)] : ['denver', 'nashville', 'phoenix'];
+        const sentRows = await query(`SELECT detail FROM events WHERE kind = 'packet_sent' AND at > now() - interval '30 days'`).catch(() => []);
+        const done = new Set(sentRows.map((x) => { try { const d = typeof x.detail === 'string' ? JSON.parse(x.detail) : x.detail;
+          return (d.to || []).some((e) => !/@getbitebook\.com$/i.test(e)) ? d.restaurant : null; } catch { return null; } }));
+        const started = Date.now(), out = [];
+        for (const c of cities) for (const r of restaurantsFor(c, evId)) {
+          const to = [...new Set((r.contacts || []).map((x) => x.email))];
+          const row = { city: c, restaurant: r.name, id: r.id, to, guide: `/guide/${r.id}` };
+          if (done.has(r.id)) { out.push({ ...row, status: 'already sent' }); continue; }
+          if (!to.length) { out.push({ ...row, status: 'no email: send the guide link by text or DM' }); continue; }
+          if (req.query.send !== '1') { out.push({ ...row, status: 'would send' }); continue; }
+          if (Date.now() - started > 45000) { out.push({ ...row, status: 'not yet (time limit): run again' }); continue; }
+          try {
+            const pdf = await buildStaffSheet(r, {});
+            const sent = await sendRestaurantPacket({ to, contactName: r.contacts[0]?.name || '', restaurant: r, pdf, contact: '' });
+            await logEvent('packet_sent', { restaurant: r.id, to, resendId: sent.id, via: 'packets' });
+            done.add(r.id);
+            out.push({ ...row, status: 'sent' });
+          } catch (e) { out.push({ ...row, status: 'FAILED: ' + String(e.message || e).slice(0, 120) }); }
+          await new Promise((ok) => setTimeout(ok, 650));
+        }
+        const count = (k) => out.filter((x) => x.status.startsWith(k)).length;
+        return res.json({ send: req.query.send === '1', sent: count('sent'), wouldSend: count('would'), already: count('already'), noEmail: count('no email'), rows: out });
+      }
       case 'events': {
         const rows = await query('SELECT id, at, kind, detail FROM events ORDER BY id DESC LIMIT 30');
         return res.json(rows);
@@ -188,6 +261,8 @@ export default async function handler(req, res) {
         return logosPage(req, res);
       }
       case 'logoimg': {
+        const { proxyImage } = await logoTools();
+        if (!proxyImage) return res.status(501).json({ error: 'Logo tools are not set up' });
         const img = await proxyImage(String(req.query.u || ''));
         if (!img) return res.status(404).send('not found');
         res.setHeader('Content-Type', img.type);
@@ -226,6 +301,8 @@ async function kickoffPage(req, res) {
 async function logosPage(req, res) {
   const key = encodeURIComponent(String(req.query.key));
   const list = RESTAURANTS.filter((r) => r.active && (!req.query.city || r.city === req.query.city));
+  const { findLogos } = await logoTools();
+  if (!findLogos) return res.status(501).json({ error: 'Logo tools are not set up' });
   const results = await Promise.all(list.map(async (r) => ({ r, ...(await findLogos(r.id)) })));
   if (req.query.fmt === 'text') {
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');

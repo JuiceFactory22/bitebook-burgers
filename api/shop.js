@@ -4,6 +4,7 @@
 //   POST /api/stripe-webhook                    -> Stripe events    (lib/shop/webhook.js)
 //   POST /api/notify                            -> "tell me when restaurants are announced"
 //   GET  /spin/<event>/<city>, POST /api/spin         -> free-coupon spinner (lib/shop/spin.js)
+//   GET  /pick/<event>/<city>, POST /api/pick         -> pick-a-deal lead page (lib/shop/pick.js)
 //   GET  /terms                                 -> passport terms
 //   GET  /reserve?city=...                      -> restaurant sign-up page (lib/shop/reserve.js)
 // The friendly URLs are mapped here in vercel.json.
@@ -16,6 +17,7 @@ import { logEvent } from '../lib/db.js';
 const checkout = async (req, res) => (await import('../lib/shop/checkout.js')).default(req, res);
 const webhook = async (req, res) => (await import('../lib/shop/webhook.js')).default(req, res);
 const notify = async (req, res) => (await import('../lib/shop/notify.js')).default(req, res);
+const pick = async (req, res) => (await import('../lib/shop/pick.js')).default(req, res);
 const reserve = async (req, res) => (await import('../lib/shop/reserve.js')).default(req, res);
 
 export const config = { api: { bodyParser: false } }; // the webhook needs the raw body to check Stripe's signature
@@ -164,7 +166,43 @@ async function route(req, res) {
       : ['That link didn’t work', 'Reply to any BiteBook email with “unsubscribe” and we’ll take care of it.'];
     return res.status(ok ? 200 : 400).send(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:Helvetica,Arial,sans-serif;background:#FBF4E4;color:#1F1A15;padding:40px 20px;text-align:center"><h1 style="font-size:24px">${msg[0]}</h1><p>${msg[1]}</p></body>`);
   }
-  if (op === 'checkout' || op === 'notify' || op === 'spin' || op === 'visit') {
+  if (op === 'ref') {
+    // Referral link from the feedback text (getbitebook.com/ref/<code>, lib/next-deal.js): a new book on sale -> its page
+    // with 50% off applied; none yet -> a short signup for "50% off when it drops". POST = that signup.
+    const nd = await import('../lib/next-deal.js');
+    const code = String(req.query.c || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 20);
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.method === 'POST') {
+      let raw = '';
+      try { for await (const c of req) raw += c; } catch { raw = ''; }
+      let b = {};
+      try { b = raw ? JSON.parse(raw) : {}; } catch { b = {}; }
+      const out = await nd.joinFromReferral({ code, name: b.name, phone: b.phone, consent: !!b.consent });
+      return res.status(out.ok ? 200 : 400).json(out);
+    }
+    const dest = await nd.referralDestination(code);
+    if (dest.url) return res.redirect(302, dest.url);
+    const { esc } = await import('../lib/html.js');
+    const shell = (inner) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>50% off your first BiteBook</title><link rel="icon" href="/favicon.ico"><style>
+      body{margin:0;background:#FBF4E4;color:#1F1A15;font-family:Inter,system-ui,-apple-system,sans-serif}main{max-width:440px;margin:0 auto;padding:40px 22px}
+      h1{font-size:34px;line-height:1.05;margin:0 0 12px;font-weight:800}p{font-size:17px;line-height:1.45;margin:0 0 18px}
+      label{display:block;font-weight:600;margin:14px 0 6px}input[type=text],input[type=tel]{width:100%;box-sizing:border-box;font-size:18px;padding:14px;border:2px solid #1F1A15;border-radius:10px;background:#fff}
+      .ok{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.4;color:#5E5246;margin-top:14px}.ok input{margin-top:3px}
+      button{margin-top:20px;width:100%;height:60px;border:2px solid #1F1A15;border-radius:12px;background:#f26a0a;color:#fff;font-size:20px;font-weight:800;box-shadow:0 4px 0 #1F1A15;cursor:pointer}
+      .err{color:#B3261E;font-weight:600;min-height:22px;margin-top:10px}.logo{font-weight:800;font-size:22px;margin-bottom:28px}.logo b{color:#f26a0a}</style></head><body><main><div class="logo"><b>BITE</b>BOOK</div>${inner}</main></body></html>`;
+    if (dest.notFound) return res.status(404).send(shell('<h1>This link has expired</h1><p>Check out <a href="/">getbitebook.com</a> for local restaurant deals.</p>'));
+    const city = (await import('../lib/config.js')).CITIES[dest.ref.city];
+    return res.status(200).send(shell(`<h1>A friend sent you 50% off</h1>
+      <p>BiteBook is a coupon book of exclusive deals at local spots in ${esc(city?.area || 'your area')}. Our next book drops soon. Get on the list and we'll text you your 50% off link the day it does.</p>
+      <form id="f"><label for="n">First name</label><input id="n" type="text" autocomplete="given-name" required>
+      <label for="p">Mobile number</label><input id="p" type="tel" autocomplete="tel" inputmode="tel" required>
+      <div class="ok"><input id="c" type="checkbox"><label for="c" style="margin:0;font-weight:400">Text me my 50% off link and BiteBook deals. Msg &amp; data rates may apply. Reply STOP to opt out.</label></div>
+      <button type="submit">Get my 50% off</button><div class="err" id="e"></div></form>
+      <script>document.getElementById('f').addEventListener('submit',async function(ev){ev.preventDefault();var e=document.getElementById('e');e.textContent='';
+      var r=await fetch(location.pathname.startsWith('/ref/')?location.pathname:'/api/shop?op=ref&c=${esc(code)}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:document.getElementById('n').value,phone:document.getElementById('p').value,consent:document.getElementById('c').checked})}).catch(function(){return null});
+      var j=r?await r.json().catch(function(){return{}}):{};if(j.ok){document.querySelector('main').innerHTML='<div class="logo"><b>BITE</b>BOOK</div><h1>You\\u2019re on the list!</h1><p>We\\u2019ll text you your 50% off link the day our next coupon book drops.</p>';}else{e.textContent=j.error||'Something went wrong. Please try again.';}});</script>`));
+  }
+  if (op === 'checkout' || op === 'notify' || op === 'spin' || op === 'pick' || op === 'visit') {
     // Body parsing is off for this function, so read the small JSON body here
     if (req.method === 'POST' && (req.body === undefined || typeof req.body !== 'object')) {
       let raw = '';
@@ -172,6 +210,7 @@ async function route(req, res) {
       try { req.body = raw ? JSON.parse(raw) : {}; } catch { req.body = {}; }
     }
     if (op === 'spin') return spin(req, res);
+    if (op === 'pick') return pick(req, res);
     if (op === 'visit') {
       // Visit measurement beacons from the buy and spin pages (lib/shop/visits.js)
       const { recordVisit } = await import('../lib/shop/visits.js');

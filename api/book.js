@@ -2,7 +2,7 @@
 //   /book/<id>        -> a tiny page that opens the PDF right away. It carries the link-preview tags
 //                        (title, dates, BiteBook image), so the link shows a nice card in texts and chats.
 //   /book/<id>?pdf=1  -> the PDF itself
-import { getPassport, ensureCoupons } from '../lib/passports.js';
+import { getPassport, ensureCoupons, passportBySlug } from '../lib/passports.js';
 import { buildPassportPdf } from '../lib/pdf.js';
 import { CITIES, eventOf, SITE_URL } from '../lib/config.js';
 import { page, esc } from '../lib/html.js';
@@ -56,6 +56,19 @@ ${bot ? '' : `<script>location.replace(${JSON.stringify(pdf)});</script>`}
 
 export default async function handler(req, res) {
   await loadLineups(); // wheel + coupons from the backend sheet (lib/restaurants.js)
+  // A restaurant's printable staff guide, for sharing by text or DM: /guide/<restaurant id> (Dec 13)
+  if (req.query.guide) {
+    const { loadLineups, restaurantById } = await import('../lib/restaurants.js');
+    const { buildStaffSheet } = await import('../lib/staffsheet.js');
+    await loadLineups();
+    const r = restaurantById(String(req.query.guide));
+    if (!r || !r.active) return res.status(404).send('Guide not found');
+    const pdf = await buildStaffSheet(r, {});
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="BiteBook-Staff-Guide-${r.name.replace(/[^A-Za-z0-9]+/g, '-')}.pdf"`);
+    res.setHeader('Cache-Control', 'public, s-maxage=300');
+    return res.status(200).send(Buffer.from(pdf));
+  }
   const id = String(req.query.id || '').trim();
   // Design preview (test links only, never on the live site): /book/sample-denver, -nashville, -phoenix
   const sample = id.match(/^sample-(denver|nashville|phoenix)$/);
@@ -74,7 +87,8 @@ export default async function handler(req, res) {
     return res.status(200).send(Buffer.from(pdf));
   }
   try {
-    const passport = /^bb[A-Za-z0-9]{14}$/.test(id) ? await getPassport(id) : null;
+    const passport = /^bb[A-Za-z0-9]{14}$/.test(id) ? await getPassport(id)
+      : req.query.slug ? await passportBySlug(req.query.slug) : null;
     if (!passport) {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       return res.status(404).send(page({
