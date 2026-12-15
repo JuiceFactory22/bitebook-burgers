@@ -24,7 +24,8 @@ export default function middleware(request) {
     const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : NaN; };
     const near = isArea(city, asked) ? asked
       : nearestArea(city, num(request.headers.get('x-vercel-ip-latitude')), num(request.headers.get('x-vercel-ip-longitude')));
-    url.search = `?near=${near}`;
+    const swap = p[1] === 'pick' ? (url.searchParams.get('swap') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 30) : '';
+    url.search = `?near=${near}${swap ? `&swap=${swap}` : ''}`; // swap: a lead changing their coupon (Dec 15)
     return new Response(null, { headers: { 'x-middleware-rewrite': url.toString() } });
   }
   if (p[1] === 'spin' && url.searchParams.get('page') === 'main') { url.search = '?page=main'; return new Response(null, { headers: { 'x-middleware-rewrite': url.toString() } }); }
