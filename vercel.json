@@ -191,15 +191,15 @@
   "functions": {
     "api/admin.js": {
       "maxDuration": 60,
-      "includeFiles": "brand/{fonts,cover}/**"
+      "includeFiles": "brand/{fonts/**,cover/**,bitebook-logo-dark.png}"
     },
     "api/book.js": {
       "maxDuration": 30,
-      "includeFiles": "brand/{fonts,cover}/**"
+      "includeFiles": "brand/{fonts/**,cover/**,bitebook-logo-dark.png}"
     },
     "api/square-webhook.js": {
       "maxDuration": 30,
-      "includeFiles": "brand/{fonts,cover}/**"
+      "includeFiles": "brand/{fonts/**,cover/**,bitebook-logo-dark.png}"
     },
     "api/nightly.js": {
       "maxDuration": 300
@@ -209,11 +209,11 @@
     },
     "api/kickoff.js": {
       "maxDuration": 60,
-      "includeFiles": "brand/{fonts,cover}/**"
+      "includeFiles": "brand/{fonts/**,cover/**,bitebook-logo-dark.png}"
     },
     "api/support.js": {
       "maxDuration": 30,
-      "includeFiles": "brand/{fonts,cover}/**"
+      "includeFiles": "brand/{fonts/**,cover/**,bitebook-logo-dark.png}"
     },
     "api/desk.js": {
       "maxDuration": 60
