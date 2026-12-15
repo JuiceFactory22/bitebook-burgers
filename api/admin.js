@@ -194,6 +194,13 @@ export default async function handler(req, res) {
         await logEvent('packet_sent', { restaurant: r.id, to, resendId: out.id });
         return res.json({ sent: true, restaurant: r.name, to, id: out.id });
       }
+      case 'referrals': {
+        // Refer-3 program (Will, Dec 15): ?action=referrals[&event=wings] -> each referrer, books bought through their link,
+        // whether they've earned a free next book (3+), and $ owed ($5 per friend after 3)
+        const { referralReport } = await import('../lib/next-deal.js');
+        const rows = await referralReport(String(req.query.event || 'wings'));
+        return res.json({ count: rows.length, owedTotal: rows.reduce((t, x) => t + x.owedDollars, 0), rows });
+      }
       case 'emailstatus': {
         // Did the guide emails arrive? Asks Resend for each packet email sent in the last N hours (Dec 14).
         // ?action=emailstatus[&hours=6][&offset=0][&limit=40]  -> delivered / bounced / complained / still sending
