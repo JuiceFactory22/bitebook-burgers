@@ -121,7 +121,10 @@ export default async function handler(req, res) {
     const bytes = await buildPassportPdf({ passport, coupons, ...(process.env.VERCEL_ENV !== 'production' && req.headers.host ? { siteUrl: `https://${req.headers.host}` } : {}) });
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="BiteBook-${eventOf(passport).fileName}${passport.source === 'free' ? '-Free-Coupon' : ''}.pdf"`);
-    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Cache-Control', 'no-store'); // phones always ask again...
+    // ...and Vercel keeps a ready copy, so a book opens right away after its first open. It is rebuilt in the
+    // background when older than 2 minutes, so sheet changes and the friend count still show up (Will, Dec 15)
+    res.setHeader('Vercel-CDN-Cache-Control', 'max-age=120, stale-while-revalidate=604800');
     res.setHeader('X-Robots-Tag', 'noindex');
     return res.status(200).send(Buffer.from(bytes));
   } catch (e) {
