@@ -72,6 +72,13 @@ export default async function handler(req, res) {
   const id = String(req.query.id || '').trim();
   // Design preview (test links only, never on the live site): /book/sample-denver, -nashville, -phoenix
   const sample = id.match(/^sample-(denver|nashville|phoenix)$/);
+  // Click-through test (test site only): a real test book in the test database, so Rate it, redeem and every link work
+  if (sample && req.query.live && process.env.VERCEL_ENV !== 'production') {
+    const { createPassportsForOrder } = await import('../lib/passports.js');
+    const [p] = await createPassportsForOrder({ orderId: `preview-test-${sample[1]}`, books: [sample[1]], name: 'Test Buyer', isTest: true, event: 'wings', source: 'stripe' });
+    res.setHeader('Cache-Control', 'no-store');
+    return res.redirect(302, `/book/${p.id}`);
+  }
   if (sample && process.env.VERCEL_ENV !== 'production') {
     const { restaurantsFor } = await import('../lib/restaurants.js');
     const list = restaurantsFor(sample[1], 'wings');
@@ -110,7 +117,8 @@ export default async function handler(req, res) {
       return res.status(200).send(previewPage(passport, req));
     }
     const coupons = await ensureCoupons(passport);
-    const bytes = await buildPassportPdf({ passport, coupons });
+    // On the test site, links stay on the test site so they can be tried without touching real books
+    const bytes = await buildPassportPdf({ passport, coupons, ...(process.env.VERCEL_ENV !== 'production' && req.headers.host ? { siteUrl: `https://${req.headers.host}` } : {}) });
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="BiteBook-${eventOf(passport).fileName}${passport.source === 'free' ? '-Free-Coupon' : ''}.pdf"`);
     res.setHeader('Cache-Control', 'no-store');
