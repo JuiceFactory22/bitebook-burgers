@@ -158,7 +158,7 @@ export default async function handler(req, res) {
       const done = await redeemCoupon(token);
       if (done) {
         await logEvent('redeem', { token, restaurant: r.id, passport: c.passport_id });
-        // Slack #wins-redemptions with this person's count this event. Never blocks the staff page.
+        // Slack #redemptions with this person's count this event. Never blocks the staff page.
         try {
           const [p, n] = await Promise.all([getPassport(c.passport_id), redemptionCount(c.passport_id)]);
           await Promise.race([slackRedemption({
