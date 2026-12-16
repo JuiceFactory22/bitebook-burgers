@@ -9,11 +9,77 @@ import { page, esc, CHECK_SVG, X_SVG } from '../lib/html.js';
 import { passportLabel } from '../lib/passports.js';
 import { logEvent } from '../lib/db.js';
 
+const DONE_FOR_MS = 15 * 60 * 1000;
+
 function firstName(n) {
   const s = String(n || '').trim();
   if (!s) return 'Guest';
   const parts = s.split(/\s+/);
   return parts.length > 1 ? `${parts[0]} ${parts[parts.length - 1][0]}.` : parts[0];
+}
+
+// Way back to the buyer's whole coupon book (Will, Dec 16): every coupon page has it, redeemed or not.
+// Practice coupons have no book: the test site shows the sample book, the live site shows no link.
+function bookUrl(c) {
+  if (c.passport_id && /^bb[A-Za-z0-9]{14}$/.test(c.passport_id)) return `/book/${c.passport_id}?pdf=1`;
+  if (process.env.VERCEL_ENV !== 'production' && CITIES[c.city]) return `/book/sample-${c.city}`;
+  return '';
+}
+const backLink = (c) => (bookUrl(c) ? `<a class="bk" href="${esc(bookUrl(c))}">← Back to my coupons</a>` : '');
+const BACK_CSS = `<style>.bk{align-self:flex-start;font-weight:600;font-size:15px;color:var(--ink);text-decoration:none;border-bottom:2px solid var(--mustard)}</style>`;
+
+const igHandle = (v) => {
+  const s = String(v || '').trim();
+  if (!s) return '';
+  const m = s.match(/instagram\.com\/([A-Za-z0-9._]+)/i);
+  return (m ? m[1] : s.replace(/^@/, '')).replace(/\/$/, '');
+};
+
+// After a redeem: "Tag us, get 50% off" pop-up for the guest (Will, Dec 16). Same offer as the book's Tag us page.
+// It waits a few seconds so the server sees "Redeemed!" first, and it slides up from the bottom so the check stays in view.
+function tagPopup(c, r) {
+  const ours = CITIES[c.city]?.instagram || 'bitebook';
+  const theirs = igHandle(r.instagram);
+  const igUrl = `https://www.instagram.com/${ours}/`;
+  const back = bookUrl(c);
+  return `<div class="tg-bg" id="tg" hidden role="dialog" aria-modal="true" aria-labelledby="tgH">
+  <div class="tg">
+    <button class="tg-x" type="button" id="tgX" aria-label="Close">×</button>
+    <div class="mono" style="color:var(--red)">ENJOY YOUR MEAL</div>
+    <h2 id="tgH">Tag us. Get 50% off your next coupon book.</h2>
+    <ol>
+      <li>Snap a pic of your meal.</li>
+      <li>Post it to your story or feed. Tag <b>@${esc(ours)}</b>${theirs ? ` and <b>@${esc(theirs)}</b>` : ` and ${esc(r.name)}`}.</li>
+      <li>We'll DM you a 50% off code for our next event.</li>
+    </ol>
+    <a class="btn tg-go" href="${esc(igUrl)}" target="_blank" rel="noopener">Open @${esc(ours)}</a>
+    ${back ? `<a class="tg-back" href="${esc(back)}">Back to my coupons</a>` : `<button class="tg-back" type="button" id="tgL">Maybe later</button>`}
+    <p class="muted" style="font-size:12px;margin:0">By tagging us, you're OK with us sharing your post on our website and Instagram, with credit to you.</p>
+  </div>
+</div>
+<style>
+  .tg-bg { position:fixed; inset:0; background:rgba(31,26,21,.45); display:flex; align-items:flex-end; justify-content:center; z-index:10; }
+  .tg-bg[hidden] { display:none; }
+  .tg { position:relative; width:100%; max-width:480px; background:var(--paper); border:2px solid var(--ink); border-bottom:0; border-radius:18px 18px 0 0; padding:22px 20px 26px; display:flex; flex-direction:column; gap:12px; text-align:left; animation:tgUp .35s ease-out; }
+  @keyframes tgUp { from { transform:translateY(100%); } to { transform:none; } }
+  .tg h2 { margin:0; font-family:'Bricolage Grotesque', sans-serif; font-weight:800; font-size:27px; line-height:1.05; padding-right:28px; }
+  .tg ol { margin:0; padding-left:22px; display:flex; flex-direction:column; gap:6px; font-size:16px; }
+  .tg-x { position:absolute; top:10px; right:12px; width:40px; height:40px; border:0; background:none; font-size:32px; line-height:1; color:var(--ink); cursor:pointer; }
+  .tg-go { height:auto; padding:16px; text-align:center; text-decoration:none; font-size:22px; color:#fff; }
+  .tg-back { display:block; text-align:center; font-weight:600; font-size:16px; color:var(--ink); background:none; border:0; padding:6px; cursor:pointer; font-family:inherit; }
+</style>
+<script>
+(function () {
+  var bg = document.getElementById('tg'), open = document.getElementById('tgOpen');
+  function show() { bg.hidden = false; }
+  function hide() { bg.hidden = true; }
+  setTimeout(show, 4000);
+  document.getElementById('tgX').addEventListener('click', hide);
+  var later = document.getElementById('tgL'); if (later) later.addEventListener('click', hide);
+  bg.addEventListener('click', function (e) { if (e.target === bg) hide(); });
+  if (open) open.addEventListener('click', show);
+})();
+</script>`;
 }
 
 function dealBlock(r) {
@@ -33,7 +99,8 @@ function readyPage(c, r, token, note) {
   const city = CITIES[c.city];
   return page({
     title: `Redeem – ${r.name}`,
-    body: `<main>
+    body: `<main>${BACK_CSS}
+  ${backLink(c)}
   <span class="pill" style="background:var(--green)">✓ VALID · NOT YET USED</span>
   ${note ? `<div class="card" style="border-color:var(--red)"><b>${esc(note)}</b></div>` : ''}
   <div style="display:flex;flex-direction:column;gap:6px">
@@ -86,15 +153,22 @@ function readyPage(c, r, token, note) {
 function donePage(c, r, when) {
   return page({
     title: 'Redeemed',
-    body: `<main style="text-align:center;align-items:stretch">
+    body: `<main style="text-align:center;align-items:stretch">${BACK_CSS}
   <div class="check">${CHECK_SVG}</div>
   <h1 style="font-size:44px;margin-top:8px">Redeemed!</h1>
   <div>Give the guest their deal:</div>
   ${dealBlock(r)}
   <div class="stamp"><div style="font-size:12px;letter-spacing:2px">${esc(r.name.toUpperCase())}</div><div style="font-size:16px">${esc(formatLocal(when, c.city))}</div></div>
   <div class="muted" style="font-size:14px">${esc(firstName(c.name))} · Passport ${esc(passportLabel(c.passport_id))}</div>
-  <p class="muted" style="font-size:13px">This coupon can't be used again. You can close this page.</p>
-</main>`,
+  <p class="muted" style="font-size:13px;margin:0">This coupon can't be used again.</p>
+  <button class="tg-card" type="button" id="tgOpen"><b>Tag us. Get 50% off your next coupon book.</b><span>See how →</span></button>
+  ${bookUrl(c) ? `<a class="btn" style="height:auto;padding:16px;text-decoration:none;color:#fff;font-size:22px" href="${esc(bookUrl(c))}">Back to my coupons</a>` : ''}
+<style>
+  .tg-card { display:flex; flex-direction:column; gap:4px; text-align:left; border:2px dashed var(--ink); border-radius:12px; background:var(--stub); padding:14px 16px; font-family:inherit; font-size:16px; color:var(--ink); cursor:pointer; }
+  .tg-card span { color:var(--red); font-weight:600; font-size:14px; }
+</style>
+</main>
+${tagPopup(c, r)}`,
   });
 }
 
@@ -102,7 +176,8 @@ function usedPage(c, r) {
   return page({
     title: 'Already redeemed',
     body: `<div class="banner" style="background:var(--usedred)">${X_SVG}<h1>Already redeemed</h1><div style="font-weight:600;font-size:16px">Do not honor this coupon.</div></div>
-<main>
+<main>${BACK_CSS}
+  ${backLink(c)}
   <div class="mono">FIRST USED</div>
   <div class="card">
     <div class="row"><span class="muted">Date</span><b>${esc(formatLocal(c.redeemed_at, c.city))}</b></div>
@@ -115,11 +190,12 @@ function usedPage(c, r) {
   });
 }
 
-function windowPage(r, msg, ev) {
+function windowPage(r, msg, ev, c) {
   return page({
     title: msg,
     body: `<div class="banner" style="background:var(--ink)"><h1 style="color:var(--paper)">${esc(msg)}</h1></div>
-<main>
+<main>${BACK_CSS}
+  ${c ? backLink(c) : ''}
   <div class="mono">THIS COUPON IS FOR</div>
   <h1>${esc(r.name)}</h1>
   ${dealBlock(r)}
@@ -151,8 +227,8 @@ export default async function handler(req, res) {
     const isTest = Number(c.is_test) === 1;
     const now = new Date();
     const { start, end } = eventWindow(c.city, ev.id);
-    if (!isTest && now < start) return res.status(200).send(windowPage(r, `Not valid yet — starts ${ev.startShort}`, ev));
-    if (!isTest && now >= end) return res.status(200).send(windowPage(r, 'This event has ended', ev));
+    if (!isTest && now < start) return res.status(200).send(windowPage(r, `Not valid yet — starts ${ev.startShort}`, ev, c));
+    if (!isTest && now >= end) return res.status(200).send(windowPage(r, 'This event has ended', ev, c));
 
     if (req.method === 'POST') {
       const done = await redeemCoupon(token);
@@ -173,12 +249,17 @@ export default async function handler(req, res) {
             if (p) await Promise.race([syncRedemption({ passport: p, restaurantId: r.id }), new Promise((ok) => setTimeout(ok, 6000))]);
           } catch (e) { console.error('GHL redemption', e); }
         }
-        return res.status(200).send(donePage(c, r, done.redeemed_at));
+        // Its own page (Will, Dec 16): a refresh or a trip back from the book shows "Redeemed!" again, not a re-submit
+        return res.redirect(303, `/r/${encodeURIComponent(token)}?done=1`);
       }
       const fresh = await getCoupon(token);
       return res.status(200).send(usedPage(fresh, r));
     }
 
+    // The after-redeem page, for 15 minutes after the slide. Later the link shows "Already redeemed" as before.
+    if (c.redeemed_at && req.query.done && Date.now() - new Date(c.redeemed_at).getTime() < DONE_FOR_MS) {
+      return res.status(200).send(donePage(c, r, c.redeemed_at));
+    }
     if (c.redeemed_at) return res.status(200).send(usedPage(c, r));
     return res.status(200).send(readyPage(c, r, token, isTest ? 'TEST PASSPORT — not a real purchase' : ''));
   } catch (e) {
