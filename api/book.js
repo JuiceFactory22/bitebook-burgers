@@ -9,6 +9,15 @@ import { page, esc } from '../lib/html.js';
 import { SUPPORT_EMAIL } from '../lib/config.js';
 import { restaurantById, loadLineups } from '../lib/restaurants.js';
 import { logEvent } from '../lib/db.js';
+import { trailPage } from '../lib/trail.js';
+
+// "Plan Your Visits" map page (Will, Dec 16): /book/<id>/map
+function sendTrail(res, html) {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store'); // check marks must be current right after redeeming
+  res.setHeader('X-Robots-Tag', 'noindex');
+  return res.status(200).send(html);
+}
 
 const WWW = 'https://www.getbitebook.com';
 // Link-preview fetchers (iMessage uses the facebookexternalhit/Twitterbot one). They get the page without the redirect.
@@ -82,6 +91,15 @@ export default async function handler(req, res) {
   if (sample && process.env.VERCEL_ENV !== 'production') {
     const { restaurantsFor } = await import('../lib/restaurants.js');
     const list = restaurantsFor(sample[1], 'wings');
+    // Sample map: every spot, with the first three shown as used so the check marks can be tried
+    if (req.query.view === 'map') {
+      const day = Date.now() - 86400000;
+      return sendTrail(res, trailPage({
+        passport: { id: 'bbSAMPLE0000000', city: sample[1], name: 'Sample Buyer', event: 'wings', source: 'stripe' },
+        coupons: list.map((r, i) => ({ token: `sample${i}`, restaurant_id: r.id, redeemed_at: i < 3 ? new Date(day - i * 86400000).toISOString() : null })),
+        bookUrl: `/book/${id}`,
+      }));
+    }
     if (req.query.list) return res.json({ count: list.length, names: list.map((r) => r.name) }); // preview check: who is in the sample
     const pdf = await buildPassportPdf({
       passport: { id: 'bbSAMPLE0000000', city: sample[1], name: 'Sample Buyer', event: 'wings', source: 'stripe' },
@@ -109,6 +127,10 @@ export default async function handler(req, res) {
         title: 'Passport cancelled', label: 'BURGER BLASTOFF',
         body: `<main><h1>This passport was cancelled</h1><p class="muted">If you were sent a replacement, use the link in that newer email. Questions? Write to ${esc(SUPPORT_EMAIL)}.</p></main>`,
       }));
+    }
+    if (req.query.view === 'map') {
+      const coupons = await ensureCoupons(passport);
+      return sendTrail(res, trailPage({ passport, coupons, bookUrl: `/book/${passport.id}?pdf=1` }));
     }
     if (req.query.pdf !== '1') {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
