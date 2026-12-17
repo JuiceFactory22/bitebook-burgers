@@ -239,7 +239,7 @@ export default async function handler(req, res) {
           const [p, n] = await Promise.all([getPassport(c.passport_id), redemptionCount(c.passport_id)]);
           await Promise.race([slackRedemption({
             cityName: CITIES[c.city]?.name || c.city, eventName: ev.name, name: p?.name, phone: p?.phone, restaurant: r.name,
-            count: n.redeemed, total: n.total, kind: n.has_book ? 'book buyer' : 'free spin coupon', test: isTest,
+            count: n.redeemed, total: n.total, kind: n.has_book ? 'book buyer' : 'free spin coupon', passportId: c.passport_id, test: isTest,
           }), new Promise((ok) => setTimeout(ok, 4000))]);
         } catch (e) { console.error('Slack redemption', e); }
         // GHL: redemption fields + "new redemption" tag (starts the feedback text). Never blocks the staff page.
