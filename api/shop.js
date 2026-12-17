@@ -122,6 +122,22 @@ async function route(req, res) {
     const result = await handleSmsReply({ cityId: String(req.query.city || ''), phone, body, name, contactId }).catch((e) => `error: ${e.message || e}`);
     return res.status(200).json({ ok: true, result: String(result).slice(0, 120) });
   }
+  if (op === 'slack') {
+    // Slack app "BiteBook Customer Replies": a thread reply in #redemptions goes to that customer (lib/slack-reply.js)
+    const { verifySlack, handleSlackEvent } = await import('../lib/slack-reply.js');
+    const chunks = [];
+    for await (const c of req) chunks.push(typeof c === 'string' ? Buffer.from(c) : c);
+    const raw = chunks.length ? Buffer.concat(chunks).toString('utf8') : (typeof req.body === 'string' ? req.body : '');
+    if (!verifySlack(raw, req.headers)) return res.status(401).json({ error: 'bad signature' });
+    let payload = {};
+    try { payload = JSON.parse(raw); } catch { return res.status(400).json({ error: 'bad body' }); }
+    const out = await handleSlackEvent(payload, req.headers).catch(async (e) => {
+      console.error('slack reply', e);
+      await logEvent('slack_reply_error', { error: String(e.message || e).slice(0, 200) });
+      return { ok: false };
+    });
+    return res.status(200).json(out);
+  }
   if (op === 'webhook') return webhook(req, res);
   if (op === 'reserve') return reserve(req, res);
   if (op === 'go') {
