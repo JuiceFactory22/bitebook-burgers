@@ -25,7 +25,8 @@ export default function middleware(request) {
     const near = isArea(city, asked) ? asked
       : nearestArea(city, num(request.headers.get('x-vercel-ip-latitude')), num(request.headers.get('x-vercel-ip-longitude')));
     const swap = p[1] === 'pick' ? (url.searchParams.get('swap') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 30) : '';
-    url.search = `?near=${near}${swap ? `&swap=${swap}` : ''}`; // swap: a lead changing their coupon (Dec 15)
+    const fromSpin = p[1] === 'pick' && url.searchParams.get('from') === 'spin' ? '&from=spin' : ''; // spinner winner swapping (Will, Dec 17)
+    url.search = `?near=${near}${swap ? `&swap=${swap}` : ''}${fromSpin}`; // swap: a lead changing their coupon (Dec 15)
     return new Response(null, { headers: { 'x-middleware-rewrite': url.toString() } });
   }
   if (p[1] === 'spin' && url.searchParams.get('page') === 'main') { url.search = '?page=main'; return new Response(null, { headers: { 'x-middleware-rewrite': url.toString() } }); }
