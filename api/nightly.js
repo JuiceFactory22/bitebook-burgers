@@ -37,7 +37,8 @@ async function stripeSales() {
 // check whether a restaurant gave the deal without redeeming. Report only: this never redeems a coupon, so none of the
 // after-redeeming texts or emails start. Window: 25h to 1h ago, so a coupon opened just before the email waits a day.
 async function openedNotSlid() {
-  const rows = await query(`SELECT e.at, e.detail::jsonb->>'token' AS token, e.detail::jsonb->>'via' AS via, c.restaurant_id, p.city, p.name
+  const rows = await query(`SELECT e.at, e.detail::jsonb->>'token' AS token, e.detail::jsonb->>'via' AS via, c.restaurant_id, p.city, p.name,
+      (p.free_restaurant IS NOT NULL OR p.source = 'free') AS free
     FROM events e JOIN coupons c ON c.token = e.detail::jsonb->>'token' JOIN passports p ON p.id = c.passport_id
     WHERE e.kind = 'coupon_open' AND e.at > now() - interval '25 hours' AND e.at < now() - interval '1 hour'
       AND c.redeemed_at IS NULL AND p.is_test = 0 ORDER BY e.at`);
@@ -198,9 +199,10 @@ export default async function handler(req, res) {
     const notSlidBlock = notSlidError ? `<span style="color:#C8371D">Couldn't check opened coupons: ${esc(notSlidError)}</span>`
       : !notSlid.length ? 'None.'
       : `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;background:#FFFDF7;border:1px solid #1F1A15;margin-top:6px">
-        <tr style="background:#1F1A15;color:#FBF4E4;font-family:Courier,monospace;font-size:11px"><td style="padding:6px 8px">RESTAURANT</td><td style="padding:6px 8px">GUEST</td><td style="padding:6px 8px">OPENED</td><td style="padding:6px 8px">HOW</td></tr>
+        <tr style="background:#1F1A15;color:#FBF4E4;font-family:Courier,monospace;font-size:11px"><td style="padding:6px 8px">RESTAURANT</td><td style="padding:6px 8px">GUEST</td><td style="padding:6px 8px">TYPE</td><td style="padding:6px 8px">OPENED</td><td style="padding:6px 8px">HOW</td></tr>
         ${notSlid.map((t) => `<tr><td style="padding:6px 8px;border-bottom:1px solid #e6dcc6">${esc(restaurantById(t.restaurant_id)?.name || t.restaurant_id)}<br><span style="color:#5E5246">${esc(CITIES[t.city]?.name || t.city)}</span></td>
           <td style="padding:6px 8px;border-bottom:1px solid #e6dcc6">${esc(shortName(t.name))}</td>
+          <td style="padding:6px 8px;border-bottom:1px solid #e6dcc6">${t.free ? 'Free coupon' : 'Book buyer'}</td>
           <td style="padding:6px 8px;border-bottom:1px solid #e6dcc6">${esc(formatLocal(t.first, t.city))}${t.opens > 1 ? ` <span style="color:#5E5246">(${t.opens}x)</span>` : ''}</td>
           <td style="padding:6px 8px;border-bottom:1px solid #e6dcc6">${t.scanned ? '<b>Scanned</b>' : 'Tapped in book'}</td></tr>`).join('')}</table>
         <div style="color:#5E5246;font-size:13px;margin-top:6px">Nothing was redeemed and no texts went out. Check with the guest or the restaurant before doing anything.</div>`;
