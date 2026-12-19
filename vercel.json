@@ -56,6 +56,10 @@
       "destination": "/api/shop?op=reserve"
     },
     {
+      "source": "/reserve/:event(monthly|coffee)",
+      "destination": "/api/shop?op=reserve&event=:event"
+    },
+    {
       "source": "/desk",
       "destination": "/api/desk"
     },
@@ -106,6 +110,22 @@
     {
       "source": "/s/:city(denver|nashville|phoenix)/:tag",
       "destination": "/api/shop?op=page&event=wings&city=:city&via=story&tag=:tag"
+    },
+    {
+      "source": "/lunch-and-later",
+      "destination": "/api/shop?op=page&event=lunch-and-later"
+    },
+    {
+      "source": "/lunch-and-later/:city/deals",
+      "destination": "/api/shop?op=page&event=lunch-and-later&city=:city&view=deals"
+    },
+    {
+      "source": "/lunch-and-later/:city/purchased",
+      "destination": "/api/shop?op=page&event=lunch-and-later&city=thanks&from=:city"
+    },
+    {
+      "source": "/lunch-and-later/:city",
+      "destination": "/api/shop?op=page&event=lunch-and-later&city=:city"
     },
     {
       "source": "/wings",
