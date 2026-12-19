@@ -10,6 +10,8 @@ import { passportLabel } from '../lib/passports.js';
 import { logEvent } from '../lib/db.js';
 
 const DONE_FOR_MS = 15 * 60 * 1000;
+// Link previews (texts, Slack, Facebook) open the page too; they aren't people
+const BOT_UA = /bot|crawler|spider|preview|facebookexternalhit|whatsapp|slack|discord|telegram|skype|headless|curl|python|node-fetch/i;
 
 function firstName(n) {
   const s = String(n || '').trim();
@@ -261,6 +263,15 @@ export default async function handler(req, res) {
       return res.status(200).send(donePage(c, r, c.redeemed_at));
     }
     if (c.redeemed_at) return res.status(200).send(usedPage(c, r));
+    // Will, Dec 19: note every time a live, unused coupon is opened, so the nightly email can list coupons that were
+    // opened at meal time but never slid. This only records the opening. It never redeems anything, so no follow-up
+    // texts or emails start from it. via=tap: tapped inside the coupon book; anything else: a camera scan.
+    if (!isTest && req.method === 'GET' && !BOT_UA.test(String(req.headers['user-agent'] || ''))) {
+      await Promise.race([logEvent('coupon_open', {
+        token, restaurant: r.id, passport: c.passport_id, city: c.city,
+        via: req.query.via === 'tap' ? 'tap' : 'scan',
+      }), new Promise((ok) => setTimeout(ok, 1500))]);
+    }
     return res.status(200).send(readyPage(c, r, token, isTest ? 'TEST PASSPORT — not a real purchase' : ''));
   } catch (e) {
     console.error(e);
