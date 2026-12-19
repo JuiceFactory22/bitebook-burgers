@@ -10,6 +10,9 @@
       blurb: 'Wing deals at local bars and grills.', cities: ['denver', 'nashville', 'phoenix'], path: '/wings/' },
     { name: 'Lunch & Later', start: '2027-02-01', end: '2027-02-28', dates: 'Feb 1 – 28, 2027',
       blurb: 'Deals on anything on the menu.', cities: ['denver', 'nashville', 'phoenix'], path: '/lunch-and-later/' },
+    // No page yet (Will, Dec 19: its own page later), so it shows "Page coming soon" instead of a button
+    { name: 'Espresso Yourself', start: '2027-02-01', end: '2027-02-28', dates: 'Feb 1 – 28, 2027',
+      blurb: 'Coffee deals at local coffee shops.', cities: ['denver', 'nashville', 'phoenix'] },
   ];
 
   var css = '' +
@@ -24,7 +27,8 @@
     '.bb-events .ev h3{font-family:"Bricolage Grotesque",sans-serif;font-weight:800;font-size:1.5rem;line-height:1.05;margin:0 0 4px}' +
     '.bb-events .ev .d{font-family:"Space Mono",monospace;font-size:.78rem;color:#3a2c22;margin-bottom:8px}' +
     '.bb-events .ev p{margin:0 0 14px}' +
-    '.bb-events .ev.past p{margin:0}';
+    '.bb-events .tag{display:inline-block;font-family:"Space Mono",monospace;font-weight:700;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;border:2px solid #1c140f;border-radius:6px;padding:5px 10px;background:#1c140f;color:#f8efdd}' +
+    '.bb-events .tag.soon{background:transparent;color:#1c140f}';
 
   function today() {
     return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Denver' }).format(new Date());
@@ -33,9 +37,9 @@
 
   function card(e, city, kind) {
     var btn = '';
-    if (kind !== 'past' && e.path) {
-      btn = '<a class="btn tomato" href="' + e.path + city + '">' + (kind === 'now' ? 'Get the coupon book' : 'Get it early') + ' <span class="go">→</span></a>';
-    }
+    if (kind === 'past') btn = '<span class="tag">Closed</span>';
+    else if (e.path) btn = '<a class="btn tomato" href="' + e.path + city + '">' + (kind === 'now' ? 'Get the coupon book' : 'Get it early') + ' <span class="go">→</span></a>';
+    else btn = '<span class="tag soon">Page coming soon</span>';
     return '<div class="ev' + (kind === 'past' ? ' past' : '') + '"><h3>' + esc(e.name) + '</h3><div class="d">' + esc(e.dates) +
       '</div><p>' + esc(e.blurb) + '</p>' + btn + '</div>';
   }
