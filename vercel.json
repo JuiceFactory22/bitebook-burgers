@@ -86,6 +86,22 @@
       "destination": "/api/shop?op=page&event=wings&city=:city&via=story&tag=:tag"
     },
     {
+      "source": "/lunch-and-later",
+      "destination": "/api/shop?op=page&event=lunch"
+    },
+    {
+      "source": "/lunch-and-later/:city/deals",
+      "destination": "/api/shop?op=page&event=lunch&city=:city&view=deals"
+    },
+    {
+      "source": "/lunch-and-later/:city/purchased",
+      "destination": "/api/shop?op=page&event=lunch&city=thanks&from=:city"
+    },
+    {
+      "source": "/lunch-and-later/:city",
+      "destination": "/api/shop?op=page&event=lunch&city=:city"
+    },
+    {
       "source": "/wings",
       "destination": "/api/shop?op=page&event=wings"
     },
