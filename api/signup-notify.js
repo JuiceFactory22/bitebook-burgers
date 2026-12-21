@@ -207,6 +207,36 @@ ${email ? `<p style="margin:0 0 12px">Their email: ${esc(email)} (just reply to 
   return res.json({ ok: r.ok });
 }
 
+// A restaurant picked its Pass Holders' Picks categories after saving a February spot (Will, Dec 21; lib/shop/reserve.js)
+async function picksPicked(req, res) {
+  let b = req.body;
+  if (typeof b === 'string') { try { b = JSON.parse(b); } catch { b = {}; } }
+  b = b || {};
+  const name = String(b.restaurantName || '').trim().slice(0, 120);
+  const city = String(b.location || '').trim().slice(0, 30);
+  const email = String(b.email || '').trim().slice(0, 120);
+  const event = String(b.event || '').trim().slice(0, 60);
+  const picks = (Array.isArray(b.picks) ? b.picks : []).map((x) => String(x).trim().slice(0, 40)).filter(Boolean).slice(0, 2);
+  if (!name || !picks.length) return res.status(400).json({ ok: false });
+  const recent = await query(`SELECT count(*) AS n FROM events WHERE kind = 'restaurant_picks' AND at > now() - interval '1 hour'`);
+  if (Number(recent[0]?.n || 0) >= 30) return res.json({ ok: true, skipped: 'cap' });
+  const list = picks.join(' and ');
+  const html = `<div style="font-family:Helvetica,Arial,sans-serif;color:#1F1A15;font-size:15px;line-height:1.5">
+<p style="margin:0 0 12px"><b>${esc(name)}</b>${city ? ` (${esc(city)})` : ''} just saved a spot${event ? ` in ${esc(event)}` : ''} and thinks they'd win:</p>
+<p style="margin:0 0 12px;padding:12px 14px;background:#127e73;color:#f8efdd;font-size:17px;font-weight:600">${esc(list)}</p>
+${email ? `<p style="margin:0 0 12px">Their email: ${esc(email)}</p>` : ''}
+<p style="margin:0;color:#5E5246">Use it in their spotlight ("nominated for ${esc(picks[0])}").</p></div>`;
+  const text = `${name}${city ? ` (${city})` : ''} saved a spot${event ? ` in ${event}` : ''} and thinks they'd win: ${list}.${email ? `\nTheir email: ${email}` : ''}`;
+  const r = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: FROM_EMAIL, to: DEAL_TO, subject: `Pass Holders' Picks: ${name}${city ? ` (${city})` : ''}`, html, text,
+      ...(EMAIL_RE.test(email) ? { reply_to: email } : {}) }),
+  });
+  await logEvent('restaurant_picks', { name, city, event, picks, status: r.status });
+  return res.json({ ok: r.ok });
+}
+
 function firstNameOf(v) {
   const f = String(v || '').trim().split(/\s+/)[0] || '';
   return f ? f.charAt(0).toUpperCase() + f.slice(1) : 'there';
@@ -216,7 +246,8 @@ function firstNameOf(v) {
 function splitDetails(s) {
   const parts = String(s || '').split('|').map((x) => x.trim()).filter(Boolean);
   const best = parts.find((x) => /^best time to reach:/i.test(x));
-  return { deal: parts.filter((x) => x !== best).join(' '), bestTime: best ? best.replace(/^best time to reach:\s*/i, '') : '' };
+  // "Big spender perk: ..." (Feb sign-ups, Dec 21) isn't part of the main deal
+  return { deal: parts.filter((x) => x !== best && !/^big spender perk:/i.test(x)).join(' '), bestTime: best ? best.replace(/^best time to reach:\s*/i, '') : '' };
 }
 
 export function restaurantWelcome(v) {
@@ -266,6 +297,7 @@ export default async function handler(req, res) {
     if (op === 'check-email' && req.method === 'GET') return await checkEmail(req, res);
     if (op === 'track' && req.method === 'POST') return await track(req, res);
     if (op === 'deal' && req.method === 'POST') return await dealPicked(req, res);
+    if (op === 'picks' && req.method === 'POST') return await picksPicked(req, res);
     if (op === 'places' && req.method === 'GET') return await placesSearch(req, res);
     if (op === 'place' && req.method === 'GET') return await placeDetails(req, res);
   } catch (e) {
