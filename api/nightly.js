@@ -2,8 +2,8 @@
 // or manually with ?key=<ADMIN_KEY>&force=1. Sends at most once every 20 hours unless forced.
 import { timingSafeEqual } from 'node:crypto';
 import { query, logEvent } from '../lib/db.js';
-import { CITIES, EVENTS, FROM_EMAIL, SUPPORT_EMAIL, SITE_URL } from '../lib/config.js';
-import { restaurantsFor, loadLineups } from '../lib/restaurants.js';
+import { CITIES, EVENTS, FROM_EMAIL, SUPPORT_EMAIL, SITE_URL, formatLocal } from '../lib/config.js';
+import { restaurantsFor, loadLineups, restaurantById } from '../lib/restaurants.js';
 import { listCharges } from '../lib/stripe.js';
 
 // The event this report covers (header + redemption tables)
@@ -33,6 +33,29 @@ async function stripeSales() {
   }
   return out;
 }
+// Will, Dec 19: coupons opened at meal time (10am-11pm in the city's own time) that were never slid, so the team can
+// check whether a restaurant gave the deal without redeeming. Report only: this never redeems a coupon, so none of the
+// after-redeeming texts or emails start. Window: 25h to 1h ago, so a coupon opened just before the email waits a day.
+async function openedNotSlid() {
+  const rows = await query(`SELECT e.at, e.detail::jsonb->>'token' AS token, e.detail::jsonb->>'via' AS via, c.restaurant_id, p.city, p.name,
+      (p.free_restaurant IS NOT NULL OR p.source = 'free') AS free
+    FROM events e JOIN coupons c ON c.token = e.detail::jsonb->>'token' JOIN passports p ON p.id = c.passport_id
+    WHERE e.kind = 'coupon_open' AND e.at > now() - interval '25 hours' AND e.at < now() - interval '1 hour'
+      AND c.redeemed_at IS NULL AND p.is_test = 0 ORDER BY e.at`);
+  const byToken = new Map();
+  for (const r of rows) {
+    const tz = CITIES[r.city]?.tz;
+    if (!tz) continue;
+    const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', hourCycle: 'h23' }).format(new Date(r.at)));
+    if (hour < 10 || hour >= 23) continue; // middle of the night: a buyer looking through their own book
+    const t = byToken.get(r.token) || { ...r, first: r.at, scanned: false, opens: 0 };
+    t.opens++;
+    if (r.via !== 'tap') t.scanned = true;
+    byToken.set(r.token, t);
+  }
+  return [...byToken.values()];
+}
+const shortName = (n) => { const p = String(n || '').trim().split(/\s+/).filter(Boolean); return !p.length ? 'Guest' : p.length > 1 ? `${p[0]} ${p[p.length - 1][0]}.` : p[0]; };
 const usd = (c) => '$' + (c / 100).toFixed(2);
 import { esc } from '../lib/html.js';
 
@@ -171,6 +194,18 @@ export default async function handler(req, res) {
         count(*) FILTER (WHERE error LIKE '%30007%') AS blocked,
         (SELECT count(*) FROM sms_log b WHERE b.kind = 'book_link_backup' AND b.error LIKE '%30007%' AND b.sent_at > now() - interval '24 hours') AS backup_blocked
       FROM sms_log WHERE kind = 'book_by_text' AND sent_at > now() - interval '24 hours'`).catch(() => [{}]))[0] || {};
+    let notSlid = null, notSlidError = null;
+    try { notSlid = await openedNotSlid(); } catch (e) { notSlidError = String(e.message || e).slice(0, 160); }
+    const notSlidBlock = notSlidError ? `<span style="color:#C8371D">Couldn't check opened coupons: ${esc(notSlidError)}</span>`
+      : !notSlid.length ? 'None.'
+      : `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;background:#FFFDF7;border:1px solid #1F1A15;margin-top:6px">
+        <tr style="background:#1F1A15;color:#FBF4E4;font-family:Courier,monospace;font-size:11px"><td style="padding:6px 8px">RESTAURANT</td><td style="padding:6px 8px">GUEST</td><td style="padding:6px 8px">TYPE</td><td style="padding:6px 8px">OPENED</td><td style="padding:6px 8px">HOW</td></tr>
+        ${notSlid.map((t) => `<tr><td style="padding:6px 8px;border-bottom:1px solid #e6dcc6">${esc(restaurantById(t.restaurant_id)?.name || t.restaurant_id)}<br><span style="color:#5E5246">${esc(CITIES[t.city]?.name || t.city)}</span></td>
+          <td style="padding:6px 8px;border-bottom:1px solid #e6dcc6">${esc(shortName(t.name))}</td>
+          <td style="padding:6px 8px;border-bottom:1px solid #e6dcc6">${t.free ? 'Free coupon' : 'Book buyer'}</td>
+          <td style="padding:6px 8px;border-bottom:1px solid #e6dcc6">${esc(formatLocal(t.first, t.city))}${t.opens > 1 ? ` <span style="color:#5E5246">(${t.opens}x)</span>` : ''}</td>
+          <td style="padding:6px 8px;border-bottom:1px solid #e6dcc6">${t.scanned ? '<b>Scanned</b>' : 'Tapped in book'}</td></tr>`).join('')}</table>
+        <div style="color:#5E5246;font-size:13px;margin-top:6px">Nothing was redeemed and no texts went out. Check with the guest or the restaurant before doing anything.</div>`;
     const tMap = Object.fromEntries(today.map((r) => [r.restaurant_id, Number(r.n)]));
     const aMap = Object.fromEntries(total.map((r) => [r.restaurant_id, Number(r.n)]));
     const todayTotal = today.reduce((s, r) => s + Number(r.n), 0);
@@ -202,7 +237,8 @@ ${sales ? `<b>${sales.n24}</b> books sold in the last 24 hours (${usd(sales.cent
 Free spin-wheel coupons given out: ${Number(books.free24)} in the last 24 hours · ${Number(books.free_total)} total <span style="color:#5E5246">(not sales)</span>${Number(books.unsent) ? `<br>${Number(books.unsent)} paid orders waiting to be emailed <span style="color:#5E5246">(paid Wing Month books go out at kickoff)</span>` : ''}
 </div>
 ${cityBlocks}
-<div style="margin:18px 0 0;font-size:14px;line-height:1.6;border-top:1px solid #e6dcc6;padding-top:12px">${fuLine}</div>
+<div style="margin:18px 0 0;font-size:14px;line-height:1.6;border-top:1px solid #e6dcc6;padding-top:12px"><b>Opened at meal time but never slid (last 24h):</b> ${notSlidBlock}</div>
+<div style="margin:12px 0 0;font-size:14px;line-height:1.6;border-top:1px solid #e6dcc6;padding-top:12px">${fuLine}</div>
 <div style="margin:12px 0 0;font-size:14px;line-height:1.6;border-top:1px solid #e6dcc6;padding-top:12px"><b>Book link texts (reply BOOK, last 24h):</b> ${Number(bookLinks.checked || 0)} checked · ${Number(bookLinks.blocked || 0) ? `<span style="color:#C8371D">${Number(bookLinks.blocked)} blocked by carriers</span>` : '0 blocked'}${Number(bookLinks.backup_blocked || 0) ? ` · <span style="color:#C8371D">${Number(bookLinks.backup_blocked)} backup text${Number(bookLinks.backup_blocked) === 1 ? '' : 's'} blocked too (see #customer-replies)</span>` : ''}</div>
 <div style="margin:12px 0 0;font-size:14px;line-height:1.6;border-top:1px solid #e6dcc6;padding-top:12px"><b>Restaurant sign-up page (last 24h):</b> ${Number(funnel.visits || 0)} visits · ${Number(funnel.started || 0)} started typing · ${Number(funnel.submitted || 0)} submitted</div>
 <p style="font-size:13px;color:#5E5246;margin:16px 0 0">Live numbers anytime in your dashboard. Undo accidental redemptions there too.</p>
