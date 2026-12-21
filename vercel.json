@@ -44,6 +44,14 @@
       "destination": "/api/book?slug=:slug"
     },
     {
+      "source": "/qr/:slug",
+      "destination": "/api/book?slug=:slug&qr=1"
+    },
+    {
+      "source": "/wallet/google/:slug",
+      "destination": "/api/book?slug=:slug&gwallet=1"
+    },
+    {
       "source": "/img/p/:f",
       "destination": "/api/shop?op=photo&f=:f"
     },

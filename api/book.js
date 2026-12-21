@@ -56,6 +56,9 @@ ${bot ? '' : `<script>location.replace(${JSON.stringify(pdf)});</script>`}
 
 export default async function handler(req, res) {
   await loadLineups(); // wheel + coupons from the backend sheet (lib/restaurants.js)
+  // Free-coupon extras (Dec 21): /qr/<passport id> -> the coupon's QR code (SVG, same link as the coupon's QR), and
+  // /wallet/google/<passport id> -> signs a "Save to Google Wallet" pass on the spot and sends them to Google.
+  if (req.query.qr === '1' || req.query.gwallet === '1') return couponExtras(req, res);
   // A restaurant's printable staff guide, for sharing by text or DM: /guide/<restaurant id> (Dec 13)
   if (req.query.guide) {
     const { loadLineups, restaurantById } = await import('../lib/restaurants.js');
@@ -135,5 +138,41 @@ export default async function handler(req, res) {
       title: 'Something went wrong', label: 'BURGER BLASTOFF',
       body: `<main><h1>Something went wrong</h1><p class="muted">Please try again in a minute. If it keeps happening, write to ${esc(SUPPORT_EMAIL)}.</p></main>`,
     }));
+  }
+}
+
+async function couponExtras(req, res) {
+  const id = String(req.query.slug || '');
+  const passport = /^bb[A-Za-z0-9]{14}$/.test(id) ? await getPassport(id).catch(() => null) : await passportBySlug(id).catch(() => null);
+  const r = passport && passport.free_restaurant ? restaurantById(passport.free_restaurant) : null;
+  if (!passport || passport.voided_at || !r) return res.status(404).send('Coupon not found');
+  const coupons = await ensureCoupons(passport);
+  const c = coupons.find((x) => x.restaurant_id === passport.free_restaurant) || coupons[0];
+  if (!c) return res.status(404).send('Coupon not found');
+  if (req.query.qr === '1') {
+    const { qrMatrix } = await import('../lib/qr.js');
+    const m = qrMatrix(`${SITE_URL}/r/${c.token}`); const n = m.length, q = 2;
+    let d = '';
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (m[y][x]) d += `M${x + q} ${y + q}h1v1h-1z`;
+    res.setHeader('Content-Type', 'image/svg+xml');
+    res.setHeader('Cache-Control', 'private, max-age=86400');
+    res.setHeader('X-Robots-Tag', 'noindex');
+    return res.status(200).send(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n + 2 * q} ${n + 2 * q}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="#000"/></svg>`);
+  }
+  try {
+    const { couponPass, saveLink } = await import('../lib/gwallet.js');
+    const { eventWindow } = await import('../lib/config.js');
+    const ev = eventOf(passport);
+    const win = eventWindow(passport.city, ev.id);
+    const oidc = req.headers['x-vercel-oidc-token'] || process.env.VERCEL_OIDC_TOKEN || '';
+    const link = await saveLink(couponPass({ passport, token: c.token, restaurant: r, ev, start: win.start, end: win.end }), oidc);
+    await logEvent('gwallet_link', { passport: passport.id });
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Robots-Tag', 'noindex');
+    return res.redirect(302, link);
+  } catch (e) {
+    await logEvent('gwallet_failed', { passport: passport.id, error: String(e.message || e).slice(0, 300) });
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.status(500).send(page({ title: 'Try again', label: 'BITEBOOK', body: `<main><h1>Google Wallet didn't load</h1><p class="muted">Please try again in a minute. Your coupon still works: <a href="/book/${esc(passport.id)}">open it here</a>.</p></main>` }));
   }
 }
