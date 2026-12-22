@@ -17,11 +17,11 @@ const PREVIEW_BOT = /facebookexternalhit|facebot|twitterbot|whatsapp|slackbot|te
 function previewPage(passport, req) {
   const ev = eventOf(passport);
   const r = passport.free_restaurant ? restaurantById(passport.free_restaurant) : null;
-  const title = r ? `Your free ${ev.food} coupon: ${r.name}` : `Your ${ev.name} passport`;
+  const title = r ? `Your free ${ev.food} deal: ${r.name}` : `Your ${ev.name} pass`;
   const desc = r
     ? `${r.short || r.deal}. Show it at the restaurant ${ev.datesLabel}.`
-    : `A ${ev.food} deal at every participating spot, ${ev.datesLabel}.`;
-  const image = `${WWW}/brand/${r ? 'og-coupon' : 'og-passport'}.png`;
+    : `A VIP perk at every participating spot, ${ev.datesLabel}.`;
+  const image = `${WWW}/brand/${r ? 'og-your-deal' : 'og-your-pass'}.png`;
   const pdf = `/book/${passport.id}?pdf=1`;
   const bot = PREVIEW_BOT.test(String(req.headers['user-agent'] || ''));
   return `<!doctype html>
@@ -49,7 +49,7 @@ function previewPage(passport, req) {
 ${bot ? '' : `<meta http-equiv="refresh" content="0;url=${pdf}">`}
 <style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f8efdd;color:#1c140f;font-family:Inter,system-ui,sans-serif;text-align:center;padding:24px}
 a{display:inline-block;margin-top:16px;background:#e0442a;color:#fffaf0;border:2.5px solid #1c140f;box-shadow:5px 5px 0 #1c140f;padding:14px 22px;font-weight:700;font-size:18px;text-decoration:none}</style>
-</head><body><div><b style="font-size:22px">BiteBook</b><p>Opening your ${r ? 'coupon' : 'passport'}…</p><a href="${pdf}">Open it</a></div>
+</head><body><div><b style="font-size:22px">BiteBook</b><p>Opening your ${r ? 'deal' : 'pass'}…</p><a href="${pdf}">Open it</a></div>
 ${bot ? '' : `<script>location.replace(${JSON.stringify(pdf)});</script>`}
 </body></html>`;
 }
@@ -99,15 +99,15 @@ export default async function handler(req, res) {
     if (!passport) {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       return res.status(404).send(page({
-        title: 'Passport not found', label: 'BURGER BLASTOFF',
-        body: `<main><h1>Passport not found</h1><p class="muted">Double-check the link in your email, or write to ${esc(SUPPORT_EMAIL)} and we'll sort it out.</p></main>`,
+        title: 'Pass not found', label: 'BITEBOOK',
+        body: `<main><h1>Pass not found</h1><p class="muted">Double-check the link in your email, or write to ${esc(SUPPORT_EMAIL)} and we'll sort it out.</p></main>`,
       }));
     }
     if (passport.voided_at) {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       return res.status(410).send(page({
-        title: 'Passport cancelled', label: 'BURGER BLASTOFF',
-        body: `<main><h1>This passport was cancelled</h1><p class="muted">If you were sent a replacement, use the link in that newer email. Questions? Write to ${esc(SUPPORT_EMAIL)}.</p></main>`,
+        title: 'Pass cancelled', label: 'BITEBOOK',
+        body: `<main><h1>This pass was cancelled</h1><p class="muted">If you were sent a replacement, use the link in that newer email. Questions? Write to ${esc(SUPPORT_EMAIL)}.</p></main>`,
       }));
     }
     if (req.query.pdf !== '1') {

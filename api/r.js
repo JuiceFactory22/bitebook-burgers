@@ -27,7 +27,7 @@ function bookUrl(c) {
   if (process.env.VERCEL_ENV !== 'production' && CITIES[c.city]) return `/book/sample-${c.city}`;
   return '';
 }
-const backLink = (c) => (bookUrl(c) ? `<a class="bk" href="${esc(bookUrl(c))}">← Back to my coupons</a>` : '');
+const backLink = (c) => (bookUrl(c) ? `<a class="bk" href="${esc(bookUrl(c))}">← Back to my pass</a>` : '');
 const BACK_CSS = `<style>.bk{align-self:flex-start;font-weight:600;font-size:15px;color:var(--ink);text-decoration:none;border-bottom:2px solid var(--mustard)}</style>`;
 
 const igHandle = (v) => {
@@ -48,14 +48,14 @@ function tagPopup(c, r) {
   <div class="tg">
     <button class="tg-x" type="button" id="tgX" aria-label="Close">×</button>
     <div class="mono" style="color:var(--red)">ENJOY YOUR MEAL</div>
-    <h2 id="tgH">Tag us. Get 50% off your next coupon book.</h2>
+    <h2 id="tgH">Tag us. Get 50% off your next pass.</h2>
     <ol>
       <li>Snap a pic of your meal.</li>
       <li>Post it to your story or feed. Tag <b>@${esc(ours)}</b>${theirs ? ` and <b>@${esc(theirs)}</b>` : ` and ${esc(r.name)}`}.</li>
       <li>We'll DM you a 50% off code for our next event.</li>
     </ol>
     <a class="btn tg-go" href="${esc(igUrl)}" target="_blank" rel="noopener">Open @${esc(ours)}</a>
-    ${back ? `<a class="tg-back" href="${esc(back)}">Back to my coupons</a>` : `<button class="tg-back" type="button" id="tgL">Maybe later</button>`}
+    ${back ? `<a class="tg-back" href="${esc(back)}">Back to my pass</a>` : `<button class="tg-back" type="button" id="tgL">Maybe later</button>`}
     <p class="muted" style="font-size:12px;margin:0">By tagging us, you're OK with us sharing your post on our website and Instagram, with credit to you.</p>
   </div>
 </div>
@@ -161,10 +161,10 @@ function donePage(c, r, when) {
   <div>Give the guest their deal:</div>
   ${dealBlock(r)}
   <div class="stamp"><div style="font-size:12px;letter-spacing:2px">${esc(r.name.toUpperCase())}</div><div style="font-size:16px">${esc(formatLocal(when, c.city))}</div></div>
-  <div class="muted" style="font-size:14px">${esc(firstName(c.name))} · Passport ${esc(passportLabel(c.passport_id))}</div>
+  <div class="muted" style="font-size:14px">${esc(firstName(c.name))} · Pass ${esc(passportLabel(c.passport_id))}</div>
   <p class="muted" style="font-size:13px;margin:0">This coupon can't be used again.</p>
-  <button class="tg-card" type="button" id="tgOpen"><b>Tag us. Get 50% off your next coupon book.</b><span>See how →</span></button>
-  ${bookUrl(c) ? `<a class="btn" style="height:auto;padding:16px;text-decoration:none;color:#fff;font-size:22px" href="${esc(bookUrl(c))}">Back to my coupons</a>` : ''}
+  <button class="tg-card" type="button" id="tgOpen"><b>Tag us. Get 50% off your next pass.</b><span>See how →</span></button>
+  ${bookUrl(c) ? `<a class="btn" style="height:auto;padding:16px;text-decoration:none;color:#fff;font-size:22px" href="${esc(bookUrl(c))}">Back to my pass</a>` : ''}
 <style>
   .tg-card { display:flex; flex-direction:column; gap:4px; text-align:left; border:2px dashed var(--ink); border-radius:12px; background:var(--stub); padding:14px 16px; font-family:inherit; font-size:16px; color:var(--ink); cursor:pointer; }
   .tg-card span { color:var(--red); font-weight:600; font-size:14px; }
@@ -225,7 +225,7 @@ export default async function handler(req, res) {
     if (!c || !r) return res.status(404).send(notFound());
 
     const ev = eventOf(c);
-    if (c.voided_at) return res.status(200).send(windowPage(r, 'This passport was cancelled', ev));
+    if (c.voided_at) return res.status(200).send(windowPage(r, 'This pass was cancelled', ev));
     const isTest = Number(c.is_test) === 1;
     const now = new Date();
     const { start, end } = eventWindow(c.city, ev.id);

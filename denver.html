@@ -9,17 +9,17 @@
 <link rel="apple-touch-icon" href="/brand/icon-180.png">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>BiteBook Denver — your pass to local spots, a new event every month</title>
-<meta name="description" content="BiteBook Denver: a new food event every month. Pass holders get VIP perks at local spots across the Denver metro area. See what’s on now and what’s coming up.">
+<meta name="description" content="BiteBook Denver: a new food event every month. Pass holders get VIP perks at local spots across the Denver metro area. See this month’s event and what’s next.">
 <!-- Link preview (Will, Dec 19): the homepage ticket, so Instagram/Facebook show it instead of a blurry logo -->
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://www.getbitebook.com/denver">
 <meta property="og:title" content="BiteBook Denver — your pass to local spots, a new event every month">
-<meta property="og:description" content="BiteBook Denver: a new food event every month. Pass holders get VIP perks at local spots across the Denver metro area. See what’s on now and what’s coming up.">
-<meta property="og:image" content="https://www.getbitebook.com/img/og/city-denver.jpg">
+<meta property="og:description" content="BiteBook Denver: a new food event every month. Pass holders get VIP perks at local spots across the Denver metro area. See this month’s event and what’s next.">
+<meta property="og:image" content="https://www.getbitebook.com/img/og/pass-city-denver.jpg">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="1200">
 <meta property="og:image:alt" content="BiteBook pass ticket">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://www.getbitebook.com/img/og/city-denver.jpg">
+<meta name="twitter:image" content="https://www.getbitebook.com/img/og/pass-city-denver.jpg">
 <link rel="canonical" href="https://www.getbitebook.com/denver">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -254,7 +254,7 @@
       <h1 class="hero-title display">Your pass to Denver’s <span class="swap">best local spots.</span></h1>
       <p class="hero-sub">A new event every month. Pass holders get VIP perks at every spot.</p>
       <div class="hero-scroll">
-        <span class="arw">↓</span> See what's on now and what's coming up
+        <span class="arw">↓</span> See this month's event and what's next
       </div>
     </div>
     <div class="ticket-stage">
@@ -276,7 +276,7 @@
   </div>
 </header>
 
-<!-- EVENTS (on now / coming up / past, from events.js) -->
+<!-- EVENTS (happening now / loading / past, from events.js) -->
 <section class="bb-events" id="events" data-events="denver"></section>
 <script src="/events.js" defer></script>
 
@@ -334,26 +334,30 @@
 <section class="how">
   <div class="wrap">
     <h2 class="display reveal">How BiteBook works</h2>
-    <p class="how-sub reveal">Three moves. One delicious month.</p>
+    <p class="how-sub reveal">One pass. A new event every month.</p>
     <div class="steps">
       <div class="step reveal">
         <div class="num mono">STEP 01</div>
-        <h4>Restaurants pitch in</h4>
-        <p>Each spot offers one VIP perk for pass holders, always with a purchase.</p>
+        <h4>Get your pass</h4>
+        <p>Pick your event. Your pass comes by email, with no app to download.</p>
       </div>
       <div class="step reveal">
         <div class="num mono">STEP 02</div>
-        <h4>We run the event</h4>
-        <p>We bring the spots together, sell the passes and handle all the marketing.</p>
+        <h4>Pick a spot</h4>
+        <p>Every spot on your pass has a perk waiting for you. Go to one or go to them all.</p>
       </div>
       <div class="step reveal">
         <div class="num mono">STEP 03</div>
-        <h4>The city shows up</h4>
-        <p>Pass holders visit all month, most bring a friend, and restaurants gain new regulars.</p>
+        <h4>Show your pass</h4>
+        <p>Your server scans it and you get your perk. Each perk works once.</p>
       </div>
     </div>
   </div>
 </section>
+
+<!-- TRUST (customer quotes, photos, refund promise, from trust.js) -->
+<section class="bb-trust" data-trust="denver"></section>
+<script src="/trust.js" defer></script>
 
 
 <!-- FOOTER -->
@@ -387,7 +391,7 @@
 </script>
 
 <script>
-// Fill in today's passport price (it drops on a schedule). If this fails the button just says "Get my passport".
+// Fill in today's pass price (it drops on a schedule). If this fails the button just says "Get your pass".
 fetch('/api/shop?op=price&event=wings').then(function(r){return r.ok?r.json():null}).then(function(d){
   if(!d||!d.display)return;document.querySelectorAll('[data-wing-price]').forEach(function(el){el.textContent=' · '+d.display});
 }).catch(function(){});
