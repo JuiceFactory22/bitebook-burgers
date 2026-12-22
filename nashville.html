@@ -225,6 +225,34 @@
     .reveal{opacity:1;transform:none}
     html{scroll-behavior:auto}
   }
+
+  /* ---------- Dec 21 redesign: events and food first, then how it works, ways in, restaurants ---------- */
+  .hero{padding:58px 0 20px}
+  .hero-ctas{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+  .hero-ctas .btn{padding:13px 20px}
+  .food{padding:58px 0 0}
+  .food h2,.eat h2,.ways h2{font-size:clamp(1.8rem,4vw,2.7rem);font-weight:800;text-wrap:balance}
+  .food-row{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:22px}
+  .food-row figure{border:2.5px solid var(--ink);background:var(--paper)}
+  .food-row img{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;border-bottom:2.5px solid var(--ink)}
+  .food-row figcaption{padding:11px 14px;font-family:'Bricolage Grotesque',sans-serif;font-weight:700;font-size:1.05rem;line-height:1.25}
+  .food-row figcaption span{display:block;font:400 .92rem 'Inter',sans-serif;color:var(--ink-soft)}
+  .eat{padding:64px 0 0}
+  .eat .steps{margin-top:26px}
+  .ways{padding:64px 0 0}
+  .ways-grid{display:grid;grid-template-columns:1fr 1fr;gap:26px;margin-top:24px}
+  .way{border:2.5px solid var(--ink);padding:28px 26px;background:var(--paper)}
+  .way.sub{background:var(--gold)}
+  .way h3{font-family:'Bricolage Grotesque',sans-serif;font-weight:800;font-size:1.7rem;line-height:1.05;letter-spacing:-.02em;margin-bottom:8px}
+  .way p{font-size:1.04rem}.way p+p{margin-top:8px}
+  .ways .btn{display:inline-flex;margin-top:26px}
+  .rest-band{padding:64px 0 64px}
+  .rest-band .path{display:grid;grid-template-columns:1fr 1fr;gap:20px 44px}
+  .rest-band .path:hover{transform:none;box-shadow:10px 10px 0 rgba(28,20,15,1)}
+  .rest-band .path-tag{justify-self:start;grid-column:1/-1;margin-bottom:0}
+  .rest-band .plist{margin-bottom:0}
+  @media(max-width:860px){.hero{padding:40px 0 10px}.ways-grid,.rest-band .path{grid-template-columns:1fr}}
+  @media(max-width:620px){.food-row{grid-template-columns:1fr}.hero-ctas{flex-direction:column}.nav-link{white-space:nowrap;font-size:.8rem}.nav-links{gap:12px;margin-left:8px}}
 </style>
 </head>
 <body>
@@ -252,10 +280,8 @@
     <div>
       <div class="eyebrow">BiteBook Nashville</div>
       <h1 class="hero-title display">Your pass to Nashville’s <span class="swap">best local spots.</span></h1>
-      <p class="hero-sub">A new event every month. Pass holders get VIP perks at every spot.</p>
-      <div class="hero-scroll">
-        <span class="arw">↓</span> See what's on now and what's coming up
-      </div>
+      <p class="hero-sub">A new food event every month. One pass gets you a VIP perk at every spot.</p>
+      <div class="hero-ctas"><a class="btn tomato" href="#events">See what’s on <span class="go">→</span></a></div>
     </div>
     <div class="ticket-stage">
       <div class="ticket" aria-hidden="true">
@@ -267,94 +293,57 @@
         </div>
         <div class="perf"></div>
         <div class="ticket-bot">
-          <div class="tk"><div class="lbl">New event</div><div class="val">EVERY MONTH</div></div>
-          <div class="tk"><div class="lbl">Seat</div><div class="val">YOUR TABLE</div></div>
-          <div class="route mono"><span>NSH</span> <span class="arrow">→</span> <span>YOUR TABLE</span></div>
+          <div class="tk"><div class="lbl">On now</div><div class="val">WING MONTH</div></div>
+          <div class="tk"><div class="lbl">Next up</div><div class="val">LUNCH &amp; LATER</div></div>
+          <div class="route mono"><span>YOUR SEAT</span> <span class="arrow">→</span> <span>ANY TABLE</span></div>
         </div>
       </div>
     </div>
   </div>
 </header>
 
-<!-- EVENTS (on now / coming up / past, from events.js) -->
+<!-- EVENTS (from events.js) -->
 <section class="bb-events" id="events" data-events="nashville"></section>
 <script src="/events.js" defer></script>
 
-<!-- FORK -->
-<section class="fork" id="start">
-  <div class="wrap">
-    <div class="fork-head reveal">
-      <h2 class="display">Which one are you?</h2>
-      <p>Hungry locals and restaurants take different doors.</p>
-    </div>
-    <div class="fork-grid">
+<!-- REAL FOOD (restaurants' own photos) -->
+<section class="food"><div class="wrap">
+  <h2 class="display">On the table right now</h2>
+  <div class="food-row"><figure><img src="/img/wings/nashville/southern-sides.jpg" alt="Wings at Southern Sides" loading="lazy" width="400" height="300" style="object-position:50% 50%"><figcaption>Southern Sides</figcaption></figure><figure><img src="/img/wings/nashville/mccrearys.jpg" alt="Wings at McCreary’s Irish Pub" loading="lazy" width="400" height="300" style="object-position:50% 50%"><figcaption>McCreary’s Irish Pub</figcaption></figure><figure><img src="/img/wings/nashville/tha-caddy-shack.jpg" alt="Wings at Tha Caddy Shack" loading="lazy" width="400" height="300" style="object-position:50% 80%"><figcaption>Tha Caddy Shack</figcaption></figure></div>
+</div></section>
 
-      <!-- LOCAL (first, so diners see the pass before the restaurant sign-up) -->
-      <div class="path local reveal">
-        <span class="path-tag">I'm here to eat</span>
-        <h3 class="display">Get the VIP treatment.</h3>
-        <p class="lede">One pass. A VIP perk at every participating spot, all month. A new event every month.</p>
-        <ul class="plist">
-          <li>A perk at every participating spot</li>
-          <li>Use them any time during the event</li>
-          <li>Limited passes each month</li>
-        </ul>
-        <div class="city-btns">
-          <a class="btn tomato" href="#events">See the events <span class="go">→</span></a>
-          <div class="cap-note">See every spot and perk on the next page. Not happy? Full refund.</div>
-        </div>
-      </div>
-
-      <!-- RESTAURANT -->
-      <div class="path rest reveal">
-        <span class="path-tag">I run a restaurant</span>
-        <h3 class="display">Fill your dining room.</h3>
-        <p class="lede">New paying customers who turn into regulars — for the cost of one perk, not an ad budget.</p>
-        <ul class="plist">
-          <li>~70% have never walked in before</li>
-          <li>~80% bring a friend paying full price</li>
-          <li>Every perk comes with a purchase. Never a giveaway.</li>
-          <li>We handle the marketing and the work. You cook.</li>
-        </ul>
-        <div class="city-btns">
-          <p class="cap-note" style="color:var(--ink-soft);margin-bottom:2px;">Now booking restaurants for Lunch &amp; Later (Feb 1 – 28). Any menu item works.</p>
-          <a class="btn" href="/reserve/monthly?city=Nashville">Save your spot <span class="go">→</span></a>
-        </div>
-      </div>
-
-    </div>
+<!-- HOW IT WORKS (for diners) -->
+<section class="eat"><div class="wrap">
+  <h2 class="display">How it works</h2>
+  <div class="steps">
+    <div class="step"><h4>Get your pass</h4><p>It lives on your phone. Nothing to print.</p></div>
+    <div class="step"><h4>Pick a spot</h4><p>Find one near you on the map. Go once or go everywhere.</p></div>
+    <div class="step"><h4>Get your perk</h4><p>Show your pass with your order. Every spot has something set aside for pass holders.</p></div>
   </div>
-</section>
+</div></section>
+
+<!-- WAYS IN -->
+<section class="ways"><div class="wrap">
+  <h2 class="display">Two ways in</h2>
+  <div class="ways-grid">
+    <div class="way sub"><h3>Subscribe</h3><p>A new event every month, and you see each lineup first.</p><p><b>$1 for your first event, then $20 a month.</b> Cancel anytime.</p></div>
+    <div class="way"><h3>Buy a pass</h3><p>One event, one time.</p><p><b>Lunch &amp; Later is $30. Espresso Yourself is $19.99.</b> Not for you? Full refund.</p></div>
+  </div>
+  <a class="btn tomato" href="#events">See the events <span class="go">→</span></a>
+</div></section>
 
 <!-- PARTNERS (all cities and events, from partners.json) -->
 <section class="partners" data-partners="nashville" hidden></section>
 <script src="/partners.js" defer></script>
 
-<!-- HOW IT WORKS -->
-<section class="how">
-  <div class="wrap">
-    <h2 class="display reveal">How BiteBook works</h2>
-    <p class="how-sub reveal">Three moves. One delicious month.</p>
-    <div class="steps">
-      <div class="step reveal">
-        <div class="num mono">STEP 01</div>
-        <h4>Restaurants pitch in</h4>
-        <p>Each spot offers one VIP perk for pass holders, always with a purchase.</p>
-      </div>
-      <div class="step reveal">
-        <div class="num mono">STEP 02</div>
-        <h4>We run the event</h4>
-        <p>We bring the spots together, sell the passes and handle all the marketing.</p>
-      </div>
-      <div class="step reveal">
-        <div class="num mono">STEP 03</div>
-        <h4>The city shows up</h4>
-        <p>Pass holders visit all month, most bring a friend, and restaurants gain new regulars.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
+<!-- RESTAURANTS -->
+<section class="rest-band" id="restaurants"><div class="wrap"><div class="path rest">
+  <span class="path-tag">I run a restaurant</span>
+  <div><h3 class="display">Fill your dining room.</h3>
+    <p class="lede">New paying customers who turn into regulars, for the cost of one perk instead of an ad budget.</p>
+    <ul class="plist"><li>~70% have never walked in before</li><li>~80% bring a friend paying full price</li><li>Every perk comes with a purchase. Never a giveaway.</li><li>We handle the marketing and the work. You cook.</li></ul></div>
+  <div class="city-btns"><p class="cap-note" style="color:var(--ink-soft);font-size:.8rem">Now booking for February. Any menu item works. Free to join.</p><a class="btn" href="/reserve/monthly?city=Nashville">Save your spot <span class="go">→</span></a><a class="btn paper" href="/reserve/coffee?city=Nashville">I run a coffee shop <span class="go">→</span></a></div>
+</div></div></section>
 
 <!-- FOOTER -->
 <footer>
