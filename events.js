@@ -1,4 +1,4 @@
-// City page events list: "Happening now", "Loading..." (upcoming, with a loading bar) and "Past events", sorted by
+// City page events list: "Happening now", "Coming Attractions" and "Past events", sorted by
 // today's date. Labels and icons: Will, Dec 21.
 // Add or change an event here and every city page updates. Dates are the coupon dates (inclusive).
 //   <section class="bb-events" data-events="denver"></section>
@@ -11,9 +11,8 @@
       blurb: 'VIP perks at local wing spots.', cities: ['denver', 'nashville', 'phoenix'], path: '/wings/' },
     { name: 'Lunch & Later', icon: 'clock', start: '2027-02-01', end: '2027-02-28', dates: 'Feb 1 – 28, 2027',
       blurb: 'VIP perks on anything on the menu.', cities: ['denver', 'nashville', 'phoenix'], path: '/lunch-and-later/' },
-    // No page yet (Will, Dec 19: its own page later), so it shows "Loading..." instead of a button
     { name: 'Espresso Yourself', icon: 'cup', start: '2027-02-01', end: '2027-02-28', dates: 'Feb 1 – 28, 2027',
-      blurb: 'VIP perks at local coffee shops.', cities: ['denver', 'nashville', 'phoenix'] },
+      blurb: 'VIP perks at local coffee shops.', cities: ['denver', 'nashville', 'phoenix'], path: '/espresso-yourself/' },
   ];
 
   // Simple line icons, one per event
@@ -26,7 +25,8 @@
   function icon(k) {
     return ICONS[k] ? '<span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + ICONS[k] + '</svg></span>' : '';
   }
-  var BAR = '<span class="bar" aria-hidden="true"><i></i></span>';
+  // Upcoming events are on pre-order while spots are still signing up (Will, Dec 21)
+  var LINEUP = '<div class="lu"><div class="lu-k">Lineup loading... <span class="bar" aria-hidden="true"><i></i></span></div>We’re still adding spots. Each new one shows up on your pass.</div>';
 
   var css = '' +
     '.bb-events{padding:56px 0 8px}' +
@@ -41,13 +41,11 @@
     '.bb-events .ev .d{font-family:"Space Mono",monospace;font-size:.78rem;color:#3a2c22;margin-bottom:8px}' +
     '.bb-events .ev p{margin:0 0 14px}' +
     '.bb-events .tag{display:inline-block;font-family:"Space Mono",monospace;font-weight:700;font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;border:2px solid #1c140f;border-radius:6px;padding:5px 10px;background:#1c140f;color:#f8efdd}' +
-    '.bb-events .tag.soon{background:transparent;color:#1c140f;display:inline-flex;align-items:center;gap:10px}' +
     '.bb-events .ev-h{display:flex;align-items:center;gap:12px;margin:0 0 6px}.bb-events .ev-h h3{margin:0}' +
     '.bb-events .ic{flex:none;width:46px;height:46px;border:2px solid #1c140f;border-radius:12px;background:#f2ac1d;color:#1c140f;display:flex;align-items:center;justify-content:center}' +
     '.bb-events .past .ic{background:transparent}' +
-    '.bb-events .grp-k.next{display:flex;align-items:center;gap:12px}' +
-    '.bb-events .bar{display:inline-block;width:120px;height:12px;border:2px solid #1c140f;border-radius:20px;background:#fffaf0;overflow:hidden}' +
-    '.bb-events .tag .bar{width:64px;height:10px}' +
+    '.bb-events .lu{margin:0 0 16px;font-size:.92rem;color:#3a2c22}.bb-events .lu-k{display:flex;align-items:center;gap:10px;margin-bottom:6px;font-family:"Space Mono",monospace;font-weight:700;font-size:.8rem;color:#1c140f;white-space:nowrap}' +
+    '.bb-events .bar{display:block;flex:1;max-width:150px;height:12px;border:2px solid #1c140f;border-radius:20px;background:#fffaf0;overflow:hidden}' +
     '.bb-events .bar i{display:block;height:100%;width:70%;background:#e0442a;animation:bb-load 3.2s ease-in-out infinite}' +
     '@keyframes bb-load{0%{width:4%}35%{width:38%}50%{width:44%}80%,100%{width:100%}}' +
     '@media(prefers-reduced-motion:reduce){.bb-events .bar i{animation:none}}';
@@ -60,10 +58,9 @@
   function card(e, city, kind) {
     var btn = '';
     if (kind === 'past') btn = '<span class="tag">Closed</span>';
-    else if (e.path) btn = '<a class="btn tomato" href="' + e.path + city + '">' + (kind === 'now' ? 'Get your pass' : 'Get your pass early') + ' <span class="go">→</span></a>';
-    else btn = '<span class="tag soon">Loading... ' + BAR + '</span>';
+    else if (e.path) btn = '<a class="btn tomato" href="' + e.path + city + '">' + (kind === 'now' ? 'Get your pass' : 'Pre-order your pass') + ' <span class="go">→</span></a>';
     return '<div class="ev' + (kind === 'past' ? ' past' : '') + '"><div class="ev-h">' + icon(e.icon) + '<h3>' + esc(e.name) + '</h3></div><div class="d">' + esc(e.dates) +
-      '</div><p>' + esc(e.blurb) + '</p>' + btn + '</div>';
+      '</div><p>' + esc(e.blurb) + '</p>' + (kind === 'next' ? LINEUP : '') + btn + '</div>';
   }
 
   function render(el) {
@@ -78,7 +75,7 @@
       return list.length ? '<div class="grp"><div class="grp-k ' + kind + '">' + label + '</div><div class="list">' +
         list.map(function (e) { return card(e, city, kind); }).join('') + '</div></div>' : '';
     }
-    el.innerHTML = '<div class="wrap"><h2>Events</h2>' + grp('Happening now', now, 'now') + grp('Loading... ' + BAR, next, 'next') +
+    el.innerHTML = '<div class="wrap"><h2>Events</h2>' + grp('Happening now', now, 'now') + grp('Coming Attractions', next, 'next') +
       grp('Past events', past, 'past') + '</div>';
   }
 

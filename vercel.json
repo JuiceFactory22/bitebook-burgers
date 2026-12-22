@@ -148,6 +148,22 @@
       "destination": "/api/shop?op=page&event=lunch-and-later&city=:city"
     },
     {
+      "source": "/espresso-yourself",
+      "destination": "/api/shop?op=page&event=espresso-yourself"
+    },
+    {
+      "source": "/espresso-yourself/:city/deals",
+      "destination": "/api/shop?op=page&event=espresso-yourself&city=:city&view=deals"
+    },
+    {
+      "source": "/espresso-yourself/:city/purchased",
+      "destination": "/api/shop?op=page&event=espresso-yourself&city=thanks&from=:city"
+    },
+    {
+      "source": "/espresso-yourself/:city",
+      "destination": "/api/shop?op=page&event=espresso-yourself&city=:city"
+    },
+    {
       "source": "/wings",
       "destination": "/api/shop?op=page&event=wings"
     },
