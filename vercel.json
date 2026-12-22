@@ -112,6 +112,10 @@
       "destination": "/api/shop?op=page&event=wings&city=:city&via=story&tag=:tag"
     },
     {
+      "source": "/espresso-yourself/:city",
+      "destination": "/api/shop?op=page&event=espresso-yourself&city=:city"
+    },
+    {
       "source": "/lunch-and-later",
       "destination": "/api/shop?op=page&event=lunch-and-later"
     },
