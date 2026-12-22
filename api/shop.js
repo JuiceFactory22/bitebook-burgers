@@ -164,7 +164,7 @@ async function route(req, res) {
     if (req.method === 'POST') return res.status(ok ? 200 : 400).end();
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     const msg = ok
-      ? ['You’re unsubscribed', 'You won’t get BiteBook marketing emails anymore. Any coupon or passport you have still works.']
+      ? ['You’re unsubscribed', 'You won’t get BiteBook marketing emails anymore. Any pass or free deal you have still works.']
       : ['That link didn’t work', 'Reply to any BiteBook email with “unsubscribe” and we’ll take care of it.'];
     return res.status(ok ? 200 : 400).send(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font-family:Helvetica,Arial,sans-serif;background:#FBF4E4;color:#1F1A15;padding:40px 20px;text-align:center"><h1 style="font-size:24px">${msg[0]}</h1><p>${msg[1]}</p></body>`);
   }
@@ -200,14 +200,14 @@ async function route(req, res) {
     if (dest.notFound) return res.status(404).send(shell('<h1>This link has expired</h1><p>Check out <a href="/">getbitebook.com</a> for local restaurant deals.</p>'));
     const city = (await import('../lib/config.js')).CITIES[dest.ref.city];
     return res.status(200).send(shell(`<h1>A friend sent you 50% off</h1>
-      <p>BiteBook is a coupon book of exclusive deals at local spots in ${esc(city?.area || 'your area')}. Our next book drops soon. Get on the list and we'll text you your 50% off link the day it does.</p>
+      <p>BiteBook is a pass to VIP perks at local spots in ${esc(city?.area || 'your area')}. Our next event drops soon. Get on the list and we'll text you your 50% off link the day it does.</p>
       <form id="f"><label for="n">First name</label><input id="n" type="text" autocomplete="given-name" required>
       <label for="p">Mobile number</label><input id="p" type="tel" autocomplete="tel" inputmode="tel" required>
       <div class="ok"><input id="c" type="checkbox"><label for="c" style="margin:0;font-weight:400">Text me my 50% off link and BiteBook deals. Msg &amp; data rates may apply. Reply STOP to opt out.</label></div>
       <button type="submit">Get my 50% off</button><div class="err" id="e"></div></form>
       <script>document.getElementById('f').addEventListener('submit',async function(ev){ev.preventDefault();var e=document.getElementById('e');e.textContent='';
       var r=await fetch(location.pathname.startsWith('/ref/')?location.pathname:'/api/shop?op=ref&c=${esc(code)}',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:document.getElementById('n').value,phone:document.getElementById('p').value,consent:document.getElementById('c').checked})}).catch(function(){return null});
-      var j=r?await r.json().catch(function(){return{}}):{};if(j.ok){document.querySelector('main').innerHTML='<div class="logo"><b>BITE</b>BOOK</div><h1>You\\u2019re on the list!</h1><p>We\\u2019ll text you your 50% off link the day our next coupon book drops.</p>';}else{e.textContent=j.error||'Something went wrong. Please try again.';}});</script>`));
+      var j=r?await r.json().catch(function(){return{}}):{};if(j.ok){document.querySelector('main').innerHTML='<div class="logo"><b>BITE</b>BOOK</div><h1>You\\u2019re on the list!</h1><p>We\\u2019ll text you your 50% off link the day our next event drops.</p>';}else{e.textContent=j.error||'Something went wrong. Please try again.';}});</script>`));
   }
   if (op === 'checkout' || op === 'notify' || op === 'spin' || op === 'pick' || op === 'visit') {
     // Body parsing is off for this function, so read the small JSON body here

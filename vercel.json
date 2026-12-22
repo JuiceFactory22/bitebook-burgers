@@ -3,6 +3,26 @@
   "trailingSlash": false,
   "redirects": [
     {
+      "source": "/nashville-passport",
+      "destination": "/wings/nashville",
+      "permanent": false
+    },
+    {
+      "source": "/nashville-confirmation",
+      "destination": "/wings/nashville",
+      "permanent": false
+    },
+    {
+      "source": "/phoenix-passport",
+      "destination": "/wings/phoenix",
+      "permanent": false
+    },
+    {
+      "source": "/phoenix-confirmation",
+      "destination": "/wings/phoenix",
+      "permanent": false
+    },
+    {
       "source": "/restaurant-signup",
       "destination": "/reserve",
       "permanent": false

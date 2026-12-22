@@ -7,7 +7,7 @@
     { name: 'Burger Blastoff', start: '2026-10-15', end: '2026-11-15', dates: 'Oct 15 – Nov 15, 2026',
       blurb: 'A burger deal at local spots.', cities: ['nashville', 'phoenix'] },
     { name: 'Wing Month', start: '2026-12-15', end: '2027-01-15', dates: 'Dec 15, 2026 – Jan 15, 2027',
-      blurb: 'Wing deals at local bars and grills.', cities: ['denver', 'nashville', 'phoenix'], path: '/wings/' },  // Wing Month keeps its coupon-book words until it ends (Jan 15)
+      blurb: 'VIP perks at local wing spots.', cities: ['denver', 'nashville', 'phoenix'], path: '/wings/' },
     { name: 'Lunch & Later', start: '2027-02-01', end: '2027-02-28', dates: 'Feb 1 – 28, 2027',
       blurb: 'VIP perks on anything on the menu.', cities: ['denver', 'nashville', 'phoenix'], path: '/lunch-and-later/' },
     // No page yet (Will, Dec 19: its own page later), so it shows "Page coming soon" instead of a button
@@ -38,7 +38,7 @@
   function card(e, city, kind) {
     var btn = '';
     if (kind === 'past') btn = '<span class="tag">Closed</span>';
-    else if (e.path) btn = '<a class="btn tomato" href="' + e.path + city + '">' + (e.path === '/wings/' ? 'Get the coupon book' : kind === 'now' ? 'Get your pass' : 'Get your pass early') + ' <span class="go">→</span></a>';
+    else if (e.path) btn = '<a class="btn tomato" href="' + e.path + city + '">' + (kind === 'now' ? 'Get your pass' : 'Get your pass early') + ' <span class="go">→</span></a>';
     else btn = '<span class="tag soon">Page coming soon</span>';
     return '<div class="ev' + (kind === 'past' ? ' past' : '') + '"><h3>' + esc(e.name) + '</h3><div class="d">' + esc(e.dates) +
       '</div><p>' + esc(e.blurb) + '</p>' + btn + '</div>';

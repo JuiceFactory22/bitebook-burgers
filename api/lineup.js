@@ -160,12 +160,12 @@ export default function handler(req, res) {
     hero: `<h1>${esc(EVENT.name.toUpperCase())}<br>${YEAR}</h1>
     <div class="cityname">${esc(city.name)}</div>
     <div class="dates">OCTOBER 15 – NOVEMBER 15</div>
-    <p class="lede">${n} local ${esc(city.name)} restaurants. One digital passport. Here's every spot and exactly what you get at each one.</p>
+    <p class="lede">${n} local ${esc(city.name)} restaurants. One digital pass. Here's every spot and exactly what you get at each one.</p>
     <div class="btns">${btn}</div>`,
     main: `${citySection(city, true)}
   <div class="fine">
-    Each deal is good once per passport, ${esc(EVENT.datesLabel)}. Add-ons, toppings and tax are extra, and please tip on the full value.
-    Your passport is delivered to your inbox and used from your phone. More restaurants are joining all month.
+    Each deal is good once per pass, ${esc(EVENT.datesLabel)}. Add-ons, toppings and tax are extra, and please tip on the full value.
+    Your pass is delivered to your inbox and used from your phone. More restaurants are joining all month.
     Questions? info@getbitebook.com
   </div>`,
   }));
