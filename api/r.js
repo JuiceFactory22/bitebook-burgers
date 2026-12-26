@@ -23,7 +23,7 @@ function firstName(n) {
 // Way back to the buyer's whole coupon book (Will, Dec 16): every coupon page has it, redeemed or not.
 // Practice coupons have no book: the test site shows the sample book, the live site shows no link.
 function bookUrl(c) {
-  if (c.passport_id && /^bb[A-Za-z0-9]{14}$/.test(c.passport_id)) return `/book/${c.passport_id}?pdf=1`;
+  if (c.passport_id && /^bb[A-Za-z0-9]{14}$/.test(c.passport_id)) return `/book/${c.passport_id}`; // the page picks the fresh PDF, also after a swap (Dec 26)
   if (process.env.VERCEL_ENV !== 'production' && CITIES[c.city]) return `/book/sample-${c.city}`;
   return '';
 }

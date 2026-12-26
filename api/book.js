@@ -22,7 +22,10 @@ function previewPage(passport, req) {
     ? `${r.short || r.deal}. Show it at the restaurant ${ev.datesLabel}.`
     : `A VIP perk at every participating spot, ${ev.datesLabel}.`;
   const image = `${WWW}/brand/${r ? 'og-your-deal' : 'og-your-pass'}.png`;
-  const pdf = `/book/${passport.id}?pdf=1`;
+  // After a swap the PDF gets its own address, so nobody is shown the saved copy of their old coupon
+  // (Dec 26: Evan swapped to Swanky's and kept getting Peckish). See the cache note below.
+  const v = passport.swapped_at ? `&v=${new Date(passport.swapped_at).getTime().toString(36)}` : '';
+  const pdf = `/book/${passport.id}?pdf=1${v}`;
   const bot = PREVIEW_BOT.test(String(req.headers['user-agent'] || ''));
   return `<!doctype html>
 <html lang="en"><head>
