@@ -120,6 +120,10 @@ function readyPage(c, r, token, note) {
       <span class="slide-txt">SLIDE TO REDEEM</span>
       <span class="slide-knob" id="sk" aria-hidden="true">→</span>
     </div>
+    <div id="again" hidden style="margin-top:16px;text-align:center">
+      <div style="font-weight:600;margin-bottom:8px">Didn't go through? Tap here instead.</div>
+      <button class="btn" type="submit">REDEEM</button>
+    </div>
   </form>
   <p class="muted" style="text-align:center;font-size:13px;margin:0">Slide once, when you order. Guest or server can do it.<br>Not ${esc(r.name)}? Don't slide — this perk is for them.</p>
 <style>
@@ -139,8 +143,27 @@ function readyPage(c, r, token, note) {
   function go() {
     if (sent) return; sent = true;
     set(max()); sl.classList.add('done'); sl.querySelector('.slide-txt').textContent = 'REDEEMING…'; k.textContent = '✓';
-    f.submit();
+    send(1);
   }
+  // Will's iPhone sat on "REDEEMING..." forever (Dec 27): a form submit has no time limit and never tries again.
+  // This sends it in the background, gives each try 5 seconds, tries 3 times, then shows a plain button.
+  // Sending twice is safe: the server redeems once and answers a repeat with the same green screen.
+  function send(n) {
+    var ended = false, ac = window.AbortController ? new AbortController() : null;
+    function next() { if (ended) return; ended = true; if (ac) ac.abort(); if (n < 3) send(n + 1); else stuck(); }
+    var t = setTimeout(next, 5000);
+    fetch(location.pathname + '?bg=1', { method: 'POST', cache: 'no-store', signal: ac ? ac.signal : undefined }).then(function (r) {
+      if (ended) return; clearTimeout(t);
+      if (!r.ok) return setTimeout(next, 800);
+      ended = true; setTimeout(stuck, 8000); location.replace(location.pathname + '?done=1');
+    }, function () { clearTimeout(t); setTimeout(next, 800); });
+  }
+  function stuck() {
+    sent = false; sl.classList.remove('done'); sl.classList.add('back'); set(0);
+    sl.querySelector('.slide-txt').textContent = 'SLIDE TO REDEEM'; k.textContent = '→';
+    document.getElementById('again').hidden = false;
+  }
+  window.addEventListener('pageshow', function (e) { if (e.persisted && sent) stuck(); });
   sl.addEventListener('pointerdown', function (e) { if (sent) return; x0 = e.clientX - dx; sl.classList.remove('back'); sl.setPointerCapture(e.pointerId); });
   sl.addEventListener('pointermove', function (e) { if (x0 === null) return; set(e.clientX - x0); });
   function up() { if (x0 === null) return; x0 = null; if (dx >= max() * 0.9) go(); else { sl.classList.add('back'); set(0); } }
@@ -216,7 +239,7 @@ export default async function handler(req, res) {
     const r = restaurantById(token.slice(5));
     if (!r || !r.active) return res.status(404).send(notFound());
     const fake = { city: r.city, event: r.event, name: 'Practice Guest', passport_id: 'bbPRACTICE00000000' };
-    if (req.method === 'POST') return res.status(200).send(donePage(fake, r, new Date()));
+    if (req.method === 'POST' || req.query.done) return res.status(200).send(donePage(fake, r, new Date()));
     return res.status(200).send(readyPage(fake, r, token, 'PRACTICE — nothing gets used up. Scan & slide as much as you like.'));
   }
   try {
@@ -236,25 +259,29 @@ export default async function handler(req, res) {
       const done = await redeemCoupon(token);
       if (done) {
         await logEvent('redeem', { token, restaurant: r.id, passport: c.passport_id });
-        // Slack #redemptions with this person's count this event. Never blocks the staff page.
-        try {
-          const [p, n] = await Promise.all([getPassport(c.passport_id), redemptionCount(c.passport_id)]);
-          await Promise.race([slackRedemption({
+        // Slack and GHL finish in the background, so the green screen comes up right away (Will, Dec 27)
+        const after = Promise.all([
+          Promise.all([getPassport(c.passport_id), redemptionCount(c.passport_id)]).then(([p, n]) => slackRedemption({
             cityName: CITIES[c.city]?.name || c.city, eventName: ev.name, name: p?.name, phone: p?.phone, restaurant: r.name,
             count: n.redeemed, total: n.total, kind: n.has_book ? 'book buyer' : 'free spin coupon', test: isTest,
-          }), new Promise((ok) => setTimeout(ok, 4000))]);
-        } catch (e) { console.error('Slack redemption', e); }
-        // GHL: redemption fields + "new redemption" tag (starts the feedback text). Never blocks the staff page.
-        if (!isTest) {
-          try {
-            const p = await getPassport(c.passport_id);
-            if (p) await Promise.race([syncRedemption({ passport: p, restaurantId: r.id }), new Promise((ok) => setTimeout(ok, 6000))]);
-          } catch (e) { console.error('GHL redemption', e); }
-        }
+          })).catch((e) => console.error('Slack redemption', e)),
+          // GHL: redemption fields + "new redemption" tag (starts the feedback text)
+          isTest ? null : getPassport(c.passport_id).then((p) => p && syncRedemption({ passport: p, restaurantId: r.id }))
+            .catch((e) => console.error('GHL redemption', e)),
+        ]);
+        const ctx = globalThis[Symbol.for('@vercel/request-context')]?.get?.();
+        if (ctx?.waitUntil) ctx.waitUntil(after);
+        else await Promise.race([after, new Promise((ok) => setTimeout(ok, 6000))]);
         // Its own page (Will, Dec 16): a refresh or a trip back from the book shows "Redeemed!" again, not a re-submit
+        if (req.query.bg) return res.status(200).send('ok');
         return res.redirect(303, `/r/${encodeURIComponent(token)}?done=1`);
       }
       const fresh = await getCoupon(token);
+      // Second try right after a first one that did go through: show the green screen, not "Already redeemed"
+      if (fresh?.redeemed_at && Date.now() - new Date(fresh.redeemed_at).getTime() < 60 * 1000) {
+        if (req.query.bg) return res.status(200).send('ok');
+        return res.redirect(303, `/r/${encodeURIComponent(token)}?done=1`);
+      }
       return res.status(200).send(usedPage(fresh, r));
     }
 
