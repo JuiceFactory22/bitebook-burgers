@@ -91,9 +91,9 @@ function dealBlock(r) {
 
 function notFound() {
   return page({
-    title: 'Coupon not found',
-    body: `<div class="banner" style="background:var(--usedred)">${X_SVG}<h1>Coupon not found</h1><div style="font-weight:600">Do not honor this code.</div></div>
-<main><p class="muted">This QR code doesn't match any BiteBook coupon. If the guest thinks this is a mistake, they can email ${esc(SUPPORT_EMAIL)}.</p></main>`,
+    title: 'Pass not found',
+    body: `<div class="banner" style="background:var(--usedred)">${X_SVG}<h1>Pass not found</h1><div style="font-weight:600">Do not honor this code.</div></div>
+<main><p class="muted">This QR code doesn't match any BiteBook pass. If the guest thinks this is a mistake, they can email ${esc(SUPPORT_EMAIL)}.</p></main>`,
   });
 }
 
@@ -106,22 +106,26 @@ function readyPage(c, r, token, note) {
   <span class="pill" style="background:var(--green)">✓ VALID · NOT YET USED</span>
   ${note ? `<div class="card" style="border-color:var(--red)"><b>${esc(note)}</b></div>` : ''}
   <div style="display:flex;flex-direction:column;gap:6px">
-    <div class="mono">THIS COUPON IS FOR</div>
+    <div class="mono">THIS PERK IS FOR</div>
     <h1>${esc(r.name)}</h1>
     <div class="muted" style="font-size:14px">${esc(r.address)}</div>
   </div>
   ${dealBlock(r)}
   <div class="row" style="border-top:1.5px dashed var(--ink);padding-top:14px"><span class="muted">Guest</span><b>${esc(firstName(c.name))} · ${esc(passportLabel(c.passport_id))}</b></div>
   <div class="row"><span class="muted">Valid through</span><b>${esc(eventOf(c).endLabel)}</b></div>
-  <div class="mono" style="text-align:center;margin-top:6px;color:var(--ink)">GUEST: HAND YOUR PHONE TO YOUR SERVER</div>
+  <div class="mono" style="text-align:center;margin-top:6px;color:var(--ink)">SLIDE WHILE YOUR SERVER IS WITH YOU</div>
   <form method="post" id="rf" style="margin:0">
     <noscript><button class="btn" type="submit">REDEEM</button></noscript>
     <div class="slide" id="sl" hidden role="slider" tabindex="0" aria-label="Slide to redeem" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
       <span class="slide-txt">SLIDE TO REDEEM</span>
       <span class="slide-knob" id="sk" aria-hidden="true">→</span>
     </div>
+    <div id="again" hidden style="margin-top:16px;text-align:center">
+      <div style="font-weight:600;margin-bottom:8px">Didn't go through? Tap here instead.</div>
+      <button class="btn" type="submit">REDEEM</button>
+    </div>
   </form>
-  <p class="muted" style="text-align:center;font-size:13px;margin:0">Server: slide once when the guest orders.<br>Not ${esc(r.name)}? Don't slide — this coupon is for them.</p>
+  <p class="muted" style="text-align:center;font-size:13px;margin:0">Slide once, when you order. Guest or server can do it.<br>Not ${esc(r.name)}? Don't slide — this perk is for them.</p>
 <style>
   .slide { position:relative; height:72px; border:2px solid var(--ink); border-radius:999px; background:var(--red); box-shadow:0 5px 0 var(--ink); overflow:hidden; touch-action:none; user-select:none; -webkit-user-select:none; }
   .slide-txt { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding-left:56px; color:#fff; font-family:'Bricolage Grotesque', sans-serif; font-weight:800; font-size:22px; letter-spacing:.5px; pointer-events:none; }
@@ -139,8 +143,27 @@ function readyPage(c, r, token, note) {
   function go() {
     if (sent) return; sent = true;
     set(max()); sl.classList.add('done'); sl.querySelector('.slide-txt').textContent = 'REDEEMING…'; k.textContent = '✓';
-    f.submit();
+    send(1);
   }
+  // Will's iPhone sat on "REDEEMING..." forever (Dec 27): a form submit has no time limit and never tries again.
+  // This sends it in the background, gives each try 5 seconds, tries 3 times, then shows a plain button.
+  // Sending twice is safe: the server redeems once and answers a repeat with the same green screen.
+  function send(n) {
+    var ended = false, ac = window.AbortController ? new AbortController() : null;
+    function next() { if (ended) return; ended = true; if (ac) ac.abort(); if (n < 3) send(n + 1); else stuck(); }
+    var t = setTimeout(next, 5000);
+    fetch(location.pathname + '?bg=1', { method: 'POST', cache: 'no-store', signal: ac ? ac.signal : undefined }).then(function (r) {
+      if (ended) return; clearTimeout(t);
+      if (!r.ok) return setTimeout(next, 800);
+      ended = true; setTimeout(stuck, 8000); location.replace(location.pathname + '?done=1');
+    }, function () { clearTimeout(t); setTimeout(next, 800); });
+  }
+  function stuck() {
+    sent = false; sl.classList.remove('done'); sl.classList.add('back'); set(0);
+    sl.querySelector('.slide-txt').textContent = 'SLIDE TO REDEEM'; k.textContent = '→';
+    document.getElementById('again').hidden = false;
+  }
+  window.addEventListener('pageshow', function (e) { if (e.persisted && sent) stuck(); });
   sl.addEventListener('pointerdown', function (e) { if (sent) return; x0 = e.clientX - dx; sl.classList.remove('back'); sl.setPointerCapture(e.pointerId); });
   sl.addEventListener('pointermove', function (e) { if (x0 === null) return; set(e.clientX - x0); });
   function up() { if (x0 === null) return; x0 = null; if (dx >= max() * 0.9) go(); else { sl.classList.add('back'); set(0); } }
@@ -162,7 +185,7 @@ function donePage(c, r, when) {
   ${dealBlock(r)}
   <div class="stamp"><div style="font-size:12px;letter-spacing:2px">${esc(r.name.toUpperCase())}</div><div style="font-size:16px">${esc(formatLocal(when, c.city))}</div></div>
   <div class="muted" style="font-size:14px">${esc(firstName(c.name))} · Pass ${esc(passportLabel(c.passport_id))}</div>
-  <p class="muted" style="font-size:13px;margin:0">This coupon can't be used again.</p>
+  <p class="muted" style="font-size:13px;margin:0">This perk can't be used again.</p>
   <button class="tg-card" type="button" id="tgOpen"><b>Tag us. Get 50% off your next pass.</b><span>See how →</span></button>
   ${bookUrl(c) ? `<a class="btn" style="height:auto;padding:16px;text-decoration:none;color:#fff;font-size:22px" href="${esc(bookUrl(c))}">Back to my pass</a>` : ''}
 <style>
@@ -177,7 +200,7 @@ ${tagPopup(c, r)}`,
 function usedPage(c, r) {
   return page({
     title: 'Already redeemed',
-    body: `<div class="banner" style="background:var(--usedred)">${X_SVG}<h1>Already redeemed</h1><div style="font-weight:600;font-size:16px">Do not honor this coupon.</div></div>
+    body: `<div class="banner" style="background:var(--usedred)">${X_SVG}<h1>Already redeemed</h1><div style="font-weight:600;font-size:16px">Do not honor this perk.</div></div>
 <main>${BACK_CSS}
   ${backLink(c)}
   <div class="mono">FIRST USED</div>
@@ -187,7 +210,7 @@ function usedPage(c, r) {
     <div class="row"><span class="muted">Deal</span><b>${esc(r.deal)}</b></div>
     <div class="row"><span class="muted">Guest</span><b>${esc(firstName(c.name))} · ${esc(passportLabel(c.passport_id))}</b></div>
   </div>
-  <p class="muted" style="font-size:14px">Each BiteBook coupon works once. If the guest thinks this is a mistake, they can contact BiteBook at ${esc(SUPPORT_EMAIL)}.</p>
+  <p class="muted" style="font-size:14px">Each BiteBook perk works once. If the guest thinks this is a mistake, they can contact BiteBook at ${esc(SUPPORT_EMAIL)}.</p>
 </main>`,
   });
 }
@@ -198,10 +221,10 @@ function windowPage(r, msg, ev, c) {
     body: `<div class="banner" style="background:var(--ink)"><h1 style="color:var(--paper)">${esc(msg)}</h1></div>
 <main>${BACK_CSS}
   ${c ? backLink(c) : ''}
-  <div class="mono">THIS COUPON IS FOR</div>
+  <div class="mono">THIS PERK IS FOR</div>
   <h1>${esc(r.name)}</h1>
   ${dealBlock(r)}
-  <p class="muted" style="font-size:14px">${esc(ev.name)} coupons work ${esc(ev.datesLabel)}. ${msg.includes('cancelled') ? 'This coupon is no longer valid. Please don’t honor it.' : 'Please don’t honor this coupon today.'}</p>
+  <p class="muted" style="font-size:14px">${esc(ev.name)} passes work ${esc(ev.datesLabel)}. ${msg.includes('cancelled') ? 'This pass is no longer valid. Please don’t honor it.' : 'Please don’t honor this pass today.'}</p>
 </main>`,
   });
 }
@@ -216,8 +239,8 @@ export default async function handler(req, res) {
     const r = restaurantById(token.slice(5));
     if (!r || !r.active) return res.status(404).send(notFound());
     const fake = { city: r.city, event: r.event, name: 'Practice Guest', passport_id: 'bbPRACTICE00000000' };
-    if (req.method === 'POST') return res.status(200).send(donePage(fake, r, new Date()));
-    return res.status(200).send(readyPage(fake, r, token, 'PRACTICE COUPON — nothing gets used up. Scan & slide as much as you like.'));
+    if (req.method === 'POST' || req.query.done) return res.status(200).send(donePage(fake, r, new Date()));
+    return res.status(200).send(readyPage(fake, r, token, 'PRACTICE — nothing gets used up. Scan & slide as much as you like.'));
   }
   try {
     const c = token ? await getCoupon(token) : null;
@@ -236,25 +259,29 @@ export default async function handler(req, res) {
       const done = await redeemCoupon(token);
       if (done) {
         await logEvent('redeem', { token, restaurant: r.id, passport: c.passport_id });
-        // Slack #redemptions with this person's count this event. Never blocks the staff page.
-        try {
-          const [p, n] = await Promise.all([getPassport(c.passport_id), redemptionCount(c.passport_id)]);
-          await Promise.race([slackRedemption({
+        // Slack and GHL finish in the background, so the green screen comes up right away (Will, Dec 27)
+        const after = Promise.all([
+          Promise.all([getPassport(c.passport_id), redemptionCount(c.passport_id)]).then(([p, n]) => slackRedemption({
             cityName: CITIES[c.city]?.name || c.city, eventName: ev.name, name: p?.name, phone: p?.phone, restaurant: r.name,
             count: n.redeemed, total: n.total, kind: n.has_book ? 'book buyer' : 'free spin coupon', test: isTest,
-          }), new Promise((ok) => setTimeout(ok, 4000))]);
-        } catch (e) { console.error('Slack redemption', e); }
-        // GHL: redemption fields + "new redemption" tag (starts the feedback text). Never blocks the staff page.
-        if (!isTest) {
-          try {
-            const p = await getPassport(c.passport_id);
-            if (p) await Promise.race([syncRedemption({ passport: p, restaurantId: r.id }), new Promise((ok) => setTimeout(ok, 6000))]);
-          } catch (e) { console.error('GHL redemption', e); }
-        }
+          })).catch((e) => console.error('Slack redemption', e)),
+          // GHL: redemption fields + "new redemption" tag (starts the feedback text)
+          isTest ? null : getPassport(c.passport_id).then((p) => p && syncRedemption({ passport: p, restaurantId: r.id }))
+            .catch((e) => console.error('GHL redemption', e)),
+        ]);
+        const ctx = globalThis[Symbol.for('@vercel/request-context')]?.get?.();
+        if (ctx?.waitUntil) ctx.waitUntil(after);
+        else await Promise.race([after, new Promise((ok) => setTimeout(ok, 6000))]);
         // Its own page (Will, Dec 16): a refresh or a trip back from the book shows "Redeemed!" again, not a re-submit
+        if (req.query.bg) return res.status(200).send('ok');
         return res.redirect(303, `/r/${encodeURIComponent(token)}?done=1`);
       }
       const fresh = await getCoupon(token);
+      // Second try right after a first one that did go through: show the green screen, not "Already redeemed"
+      if (fresh?.redeemed_at && Date.now() - new Date(fresh.redeemed_at).getTime() < 60 * 1000) {
+        if (req.query.bg) return res.status(200).send('ok');
+        return res.redirect(303, `/r/${encodeURIComponent(token)}?done=1`);
+      }
       return res.status(200).send(usedPage(fresh, r));
     }
 
@@ -278,7 +305,7 @@ export default async function handler(req, res) {
     await logEvent('coupon_page_error', { error: String(e.message || e).slice(0, 200) });
     return res.status(500).send(page({
       title: 'Something went wrong',
-      body: `<main><h1>Something went wrong</h1><p class="muted">Please try again in a moment. If it keeps happening, honor the coupon if it looks right and email ${esc(SUPPORT_EMAIL)}.</p></main>`,
+      body: `<main><h1>Something went wrong</h1><p class="muted">Please try again in a moment. If it keeps happening, honor the pass if it looks right and email ${esc(SUPPORT_EMAIL)}.</p></main>`,
     }));
   }
 }
