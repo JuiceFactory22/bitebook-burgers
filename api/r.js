@@ -37,9 +37,11 @@ const igHandle = (v) => {
   return (m ? m[1] : s.replace(/^@/, '')).replace(/\/$/, '');
 };
 
-// After a redeem: "Tag us, get a free pass for a friend" pop-up for the guest (Will, Dec 27; was 50% off, Dec 16). Same offer as the book's Tag us page.
+// After a redeem: "Tag us, get 50% off" pop-up for the guest (Will, Dec 16). Only for events with tagHalfOff (Wing Month):
+// people who have that pass keep the offer, but it isn't offered from February on (Will, Dec 27). Same offer as the book's Tag us page.
 // It waits a few seconds so the server sees "Redeemed!" first, and it slides up from the bottom so the check stays in view.
 function tagPopup(c, r) {
+  if (!eventOf(c)?.tagHalfOff) return '';
   const ours = CITIES[c.city]?.instagram || 'bitebook';
   const theirs = igHandle(r.instagram);
   const igUrl = `https://www.instagram.com/${ours}/`;
@@ -48,11 +50,11 @@ function tagPopup(c, r) {
   <div class="tg">
     <button class="tg-x" type="button" id="tgX" aria-label="Close">×</button>
     <div class="mono" style="color:var(--red)">ENJOY YOUR MEAL</div>
-    <h2 id="tgH">Tag us. Get a free pass for a friend.</h2>
+    <h2 id="tgH">Tag us. Get 50% off your next pass.</h2>
     <ol>
       <li>Snap a pic of your meal.</li>
       <li>Post it to your story or feed. Tag <b>@${esc(ours)}</b>${theirs ? ` and <b>@${esc(theirs)}</b>` : ` and ${esc(r.name)}`}.</li>
-      <li>We'll DM you a free pass to our next event for a friend.</li>
+      <li>We'll DM you a 50% off code for our next event.</li>
     </ol>
     <a class="btn tg-go" href="${esc(igUrl)}" target="_blank" rel="noopener">Open @${esc(ours)}</a>
     ${back ? `<a class="tg-back" href="${esc(back)}">Back to my pass</a>` : `<button class="tg-back" type="button" id="tgL">Maybe later</button>`}
@@ -163,7 +165,7 @@ function donePage(c, r, when) {
   <div class="stamp"><div style="font-size:12px;letter-spacing:2px">${esc(r.name.toUpperCase())}</div><div style="font-size:16px">${esc(formatLocal(when, c.city))}</div></div>
   <div class="muted" style="font-size:14px">${esc(firstName(c.name))} · Pass ${esc(passportLabel(c.passport_id))}</div>
   <p class="muted" style="font-size:13px;margin:0">This perk can't be used again.</p>
-  <button class="tg-card" type="button" id="tgOpen"><b>Tag us. Get a free pass for a friend.</b><span>See how →</span></button>
+  ${eventOf(c)?.tagHalfOff ? `<button class="tg-card" type="button" id="tgOpen"><b>Tag us. Get 50% off your next pass.</b><span>See how →</span></button>` : ''}
   ${bookUrl(c) ? `<a class="btn" style="height:auto;padding:16px;text-decoration:none;color:#fff;font-size:22px" href="${esc(bookUrl(c))}">Back to my pass</a>` : ''}
 <style>
   .tg-card { display:flex; flex-direction:column; gap:4px; text-align:left; border:2px dashed var(--ink); border-radius:12px; background:var(--stub); padding:14px 16px; font-family:inherit; font-size:16px; color:var(--ink); cursor:pointer; }
