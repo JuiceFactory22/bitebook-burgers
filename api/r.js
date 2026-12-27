@@ -37,7 +37,7 @@ const igHandle = (v) => {
   return (m ? m[1] : s.replace(/^@/, '')).replace(/\/$/, '');
 };
 
-// After a redeem: "Tag us, get 50% off" pop-up for the guest (Will, Dec 16). Same offer as the book's Tag us page.
+// After a redeem: "Tag us, get a free pass for a friend" pop-up for the guest (Will, Dec 27; was 50% off, Dec 16). Same offer as the book's Tag us page.
 // It waits a few seconds so the server sees "Redeemed!" first, and it slides up from the bottom so the check stays in view.
 function tagPopup(c, r) {
   const ours = CITIES[c.city]?.instagram || 'bitebook';
@@ -48,11 +48,11 @@ function tagPopup(c, r) {
   <div class="tg">
     <button class="tg-x" type="button" id="tgX" aria-label="Close">×</button>
     <div class="mono" style="color:var(--red)">ENJOY YOUR MEAL</div>
-    <h2 id="tgH">Tag us. Get 50% off your next pass.</h2>
+    <h2 id="tgH">Tag us. Get a free pass for a friend.</h2>
     <ol>
       <li>Snap a pic of your meal.</li>
       <li>Post it to your story or feed. Tag <b>@${esc(ours)}</b>${theirs ? ` and <b>@${esc(theirs)}</b>` : ` and ${esc(r.name)}`}.</li>
-      <li>We'll DM you a 50% off code for our next event.</li>
+      <li>We'll DM you a free pass to our next event for a friend.</li>
     </ol>
     <a class="btn tg-go" href="${esc(igUrl)}" target="_blank" rel="noopener">Open @${esc(ours)}</a>
     ${back ? `<a class="tg-back" href="${esc(back)}">Back to my pass</a>` : `<button class="tg-back" type="button" id="tgL">Maybe later</button>`}
@@ -91,9 +91,9 @@ function dealBlock(r) {
 
 function notFound() {
   return page({
-    title: 'Coupon not found',
-    body: `<div class="banner" style="background:var(--usedred)">${X_SVG}<h1>Coupon not found</h1><div style="font-weight:600">Do not honor this code.</div></div>
-<main><p class="muted">This QR code doesn't match any BiteBook coupon. If the guest thinks this is a mistake, they can email ${esc(SUPPORT_EMAIL)}.</p></main>`,
+    title: 'Perk not found',
+    body: `<div class="banner" style="background:var(--usedred)">${X_SVG}<h1>Perk not found</h1><div style="font-weight:600">Do not honor this code.</div></div>
+<main><p class="muted">This QR code doesn't match any BiteBook perk. If the guest thinks this is a mistake, they can email ${esc(SUPPORT_EMAIL)}.</p></main>`,
   });
 }
 
@@ -106,7 +106,7 @@ function readyPage(c, r, token, note) {
   <span class="pill" style="background:var(--green)">✓ VALID · NOT YET USED</span>
   ${note ? `<div class="card" style="border-color:var(--red)"><b>${esc(note)}</b></div>` : ''}
   <div style="display:flex;flex-direction:column;gap:6px">
-    <div class="mono">THIS COUPON IS FOR</div>
+    <div class="mono">THIS PERK IS FOR</div>
     <h1>${esc(r.name)}</h1>
     <div class="muted" style="font-size:14px">${esc(r.address)}</div>
   </div>
@@ -121,7 +121,7 @@ function readyPage(c, r, token, note) {
       <span class="slide-knob" id="sk" aria-hidden="true">→</span>
     </div>
   </form>
-  <p class="muted" style="text-align:center;font-size:13px;margin:0">Server: slide once when the guest orders.<br>Not ${esc(r.name)}? Don't slide — this coupon is for them.</p>
+  <p class="muted" style="text-align:center;font-size:13px;margin:0">Server: slide once when the guest orders.<br>Not ${esc(r.name)}? Don't slide — this perk is for them.</p>
 <style>
   .slide { position:relative; height:72px; border:2px solid var(--ink); border-radius:999px; background:var(--red); box-shadow:0 5px 0 var(--ink); overflow:hidden; touch-action:none; user-select:none; -webkit-user-select:none; }
   .slide-txt { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding-left:56px; color:#fff; font-family:'Bricolage Grotesque', sans-serif; font-weight:800; font-size:22px; letter-spacing:.5px; pointer-events:none; }
@@ -162,8 +162,8 @@ function donePage(c, r, when) {
   ${dealBlock(r)}
   <div class="stamp"><div style="font-size:12px;letter-spacing:2px">${esc(r.name.toUpperCase())}</div><div style="font-size:16px">${esc(formatLocal(when, c.city))}</div></div>
   <div class="muted" style="font-size:14px">${esc(firstName(c.name))} · Pass ${esc(passportLabel(c.passport_id))}</div>
-  <p class="muted" style="font-size:13px;margin:0">This coupon can't be used again.</p>
-  <button class="tg-card" type="button" id="tgOpen"><b>Tag us. Get 50% off your next pass.</b><span>See how →</span></button>
+  <p class="muted" style="font-size:13px;margin:0">This perk can't be used again.</p>
+  <button class="tg-card" type="button" id="tgOpen"><b>Tag us. Get a free pass for a friend.</b><span>See how →</span></button>
   ${bookUrl(c) ? `<a class="btn" style="height:auto;padding:16px;text-decoration:none;color:#fff;font-size:22px" href="${esc(bookUrl(c))}">Back to my pass</a>` : ''}
 <style>
   .tg-card { display:flex; flex-direction:column; gap:4px; text-align:left; border:2px dashed var(--ink); border-radius:12px; background:var(--stub); padding:14px 16px; font-family:inherit; font-size:16px; color:var(--ink); cursor:pointer; }
@@ -177,7 +177,7 @@ ${tagPopup(c, r)}`,
 function usedPage(c, r) {
   return page({
     title: 'Already redeemed',
-    body: `<div class="banner" style="background:var(--usedred)">${X_SVG}<h1>Already redeemed</h1><div style="font-weight:600;font-size:16px">Do not honor this coupon.</div></div>
+    body: `<div class="banner" style="background:var(--usedred)">${X_SVG}<h1>Already redeemed</h1><div style="font-weight:600;font-size:16px">Do not honor this perk.</div></div>
 <main>${BACK_CSS}
   ${backLink(c)}
   <div class="mono">FIRST USED</div>
@@ -187,7 +187,7 @@ function usedPage(c, r) {
     <div class="row"><span class="muted">Deal</span><b>${esc(r.deal)}</b></div>
     <div class="row"><span class="muted">Guest</span><b>${esc(firstName(c.name))} · ${esc(passportLabel(c.passport_id))}</b></div>
   </div>
-  <p class="muted" style="font-size:14px">Each BiteBook coupon works once. If the guest thinks this is a mistake, they can contact BiteBook at ${esc(SUPPORT_EMAIL)}.</p>
+  <p class="muted" style="font-size:14px">Each BiteBook perk works once. If the guest thinks this is a mistake, they can contact BiteBook at ${esc(SUPPORT_EMAIL)}.</p>
 </main>`,
   });
 }
@@ -198,10 +198,10 @@ function windowPage(r, msg, ev, c) {
     body: `<div class="banner" style="background:var(--ink)"><h1 style="color:var(--paper)">${esc(msg)}</h1></div>
 <main>${BACK_CSS}
   ${c ? backLink(c) : ''}
-  <div class="mono">THIS COUPON IS FOR</div>
+  <div class="mono">THIS PERK IS FOR</div>
   <h1>${esc(r.name)}</h1>
   ${dealBlock(r)}
-  <p class="muted" style="font-size:14px">${esc(ev.name)} coupons work ${esc(ev.datesLabel)}. ${msg.includes('cancelled') ? 'This coupon is no longer valid. Please don’t honor it.' : 'Please don’t honor this coupon today.'}</p>
+  <p class="muted" style="font-size:14px">${esc(ev.name)} perks work ${esc(ev.datesLabel)}. ${msg.includes('cancelled') ? 'This perk is no longer valid. Please don’t honor it.' : 'Please don’t honor this perk today.'}</p>
 </main>`,
   });
 }
@@ -217,7 +217,7 @@ export default async function handler(req, res) {
     if (!r || !r.active) return res.status(404).send(notFound());
     const fake = { city: r.city, event: r.event, name: 'Practice Guest', passport_id: 'bbPRACTICE00000000' };
     if (req.method === 'POST') return res.status(200).send(donePage(fake, r, new Date()));
-    return res.status(200).send(readyPage(fake, r, token, 'PRACTICE COUPON — nothing gets used up. Scan & slide as much as you like.'));
+    return res.status(200).send(readyPage(fake, r, token, 'PRACTICE PERK — nothing gets used up. Scan & slide as much as you like.'));
   }
   try {
     const c = token ? await getCoupon(token) : null;
@@ -278,7 +278,7 @@ export default async function handler(req, res) {
     await logEvent('coupon_page_error', { error: String(e.message || e).slice(0, 200) });
     return res.status(500).send(page({
       title: 'Something went wrong',
-      body: `<main><h1>Something went wrong</h1><p class="muted">Please try again in a moment. If it keeps happening, honor the coupon if it looks right and email ${esc(SUPPORT_EMAIL)}.</p></main>`,
+      body: `<main><h1>Something went wrong</h1><p class="muted">Please try again in a moment. If it keeps happening, honor the perk if it looks right and email ${esc(SUPPORT_EMAIL)}.</p></main>`,
     }));
   }
 }
