@@ -100,6 +100,27 @@ export default async function handler(req, res) {
     if (nextDeal.error) await logEvent('next_deal_failed', { error: nextDeal.error.slice(0, 300) });
     return res.json({ ...out, buyers: fu, legit, nextDeal });
   }
+  // Staff guides to newly Confirmed restaurants, from a week before their event (lib/packets.js). Daily, 10am ET.
+  if (req.query.job === 'packets') {
+    if (!fromCron && !admin) return res.status(401).json({ error: 'Not authorized' });
+    const dry = admin && req.query.dry === '1';
+    const { eventsDue, runPackets } = await import('../lib/packets.js');
+    const { sendTeamAlert } = await import('../lib/email.js');
+    try {
+      const all = [];
+      for (const ev of eventsDue()) all.push(...(await runPackets({ eventId: ev.id, send: !dry, limitMs: 110000, via: 'daily' })).map((x) => ({ event: ev.name, ...x })));
+      const sent = all.filter((x) => x.status === 'sent'), stuck = all.filter((x) => /^(FAILED|not yet|no email)/.test(x.status));
+      if (!dry && (sent.length || stuck.some((x) => !x.status.startsWith('no email')))) {
+        const li = (list) => `<ul>${list.map((x) => `<li>${esc(x.restaurant)} (${esc(x.event)}, ${esc(CITIES[x.city]?.name || x.city)})${x.status === 'sent' ? '' : `: ${esc(x.status)}`}</li>`).join('')}</ul>`;
+        await sendTeamAlert({ subject: `Staff guides: ${sent.length} sent today${stuck.length ? `, ${stuck.length} need a look` : ''}`, html: `${sent.length ? `<p>Sent:</p>${li(sent)}` : ''}${stuck.length ? `<p>Need a look:</p>${li(stuck)}` : ''}` }).catch(() => {});
+      }
+      return res.json({ dry, sent: sent.length, rows: all });
+    } catch (e) {
+      await logEvent('packets_failed', { error: String(e.message || e).slice(0, 300) });
+      await sendTeamAlert({ subject: 'BiteBook staff guides: the daily run FAILED', html: `<p>${esc(String(e.message || e).slice(0, 600))}</p>` }).catch(() => {});
+      return res.status(500).json({ error: String(e.message || e) });
+    }
+  }
   if (req.query.job === 'nurture') {
     // A separate key that can only start the follow-up run (it can't do anything else on the site)
     const runKey = process.env.NURTURE_RUN_KEY || '';

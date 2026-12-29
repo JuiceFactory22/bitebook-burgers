@@ -262,7 +262,8 @@
       "includeFiles": "brand/{fonts/**,cover/**,bitebook-logo-dark.png}"
     },
     "api/nightly.js": {
-      "maxDuration": 300
+      "maxDuration": 300,
+      "includeFiles": "img/bitebook-logo-email.png"
     },
     "api/lineup.js": {
       "maxDuration": 10
@@ -294,6 +295,10 @@
     {
       "path": "/api/nightly?job=redeemed",
       "schedule": "*/15 * * * *"
+    },
+    {
+      "path": "/api/nightly?job=packets",
+      "schedule": "0 15 * * *"
     },
     {
       "path": "/api/nightly?job=inbox",
