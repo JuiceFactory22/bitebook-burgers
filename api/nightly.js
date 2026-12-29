@@ -121,6 +121,14 @@ export default async function handler(req, res) {
       return res.status(500).json({ error: String(e.message || e) });
     }
   }
+  // Day 7 email to places that never answered our Instagram DMs (lib/day7.js). Sends nothing until it's switched on.
+  if (req.query.job === 'day7') {
+    if (!fromCron && !admin) return res.status(401).json({ error: 'Not authorized' });
+    const { runDay7 } = await import('../lib/day7.js');
+    const out = await runDay7({ dryRun: admin && req.query.dry === '1' }).catch((e) => ({ error: String(e.message || e) }));
+    if (out.error) await logEvent('day7_failed', { error: out.error.slice(0, 300) });
+    return res.status(out.error ? 500 : 200).json(out);
+  }
   if (req.query.job === 'nurture') {
     // A separate key that can only start the follow-up run (it can't do anything else on the site)
     const runKey = process.env.NURTURE_RUN_KEY || '';

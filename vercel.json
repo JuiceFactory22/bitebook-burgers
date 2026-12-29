@@ -301,6 +301,10 @@
       "schedule": "0 15 * * *"
     },
     {
+      "path": "/api/nightly?job=day7",
+      "schedule": "20 16-22 * * 1-5"
+    },
+    {
       "path": "/api/nightly?job=inbox",
       "schedule": "5 14-21 * * 1-5"
     },
