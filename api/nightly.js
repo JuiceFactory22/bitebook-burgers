@@ -100,7 +100,7 @@ export default async function handler(req, res) {
     if (nextDeal.error) await logEvent('next_deal_failed', { error: nextDeal.error.slice(0, 300) });
     return res.json({ ...out, buyers: fu, legit, nextDeal });
   }
-  // Staff guides to newly Confirmed restaurants, from a week before their event (lib/packets.js). Daily, 10am ET.
+  // Staff guides to newly Confirmed restaurants, from 3 days before their event (lib/packets.js). Daily, 10am ET.
   if (req.query.job === 'packets') {
     if (!fromCron && !admin) return res.status(401).json({ error: 'Not authorized' });
     const dry = admin && req.query.dry === '1';
