@@ -1,5 +1,6 @@
 // Coupon redemption page: getbitebook.com/r/<token>
 // GET shows the coupon; POST (the big Redeem button) redeems it once.
+import { bonusLine } from '../lib/bonus.js';
 import { getCoupon, redeemCoupon, getPassport, redemptionCount } from '../lib/passports.js';
 import { slackRedemption } from '../lib/slack.js';
 import { syncRedemption } from '../lib/ghl.js';
@@ -86,7 +87,8 @@ function tagPopup(c, r) {
 
 function dealBlock(r) {
   return `<div class="deal"><div class="big">${esc(r.deal)}</div><div style="font-size:15px;font-weight:500">${esc(r.condition)}</div>${
-    r.terms.length ? `<div class="mono" style="color:var(--ink);letter-spacing:.5px">${esc(r.terms.join(' · '))}</div>` : ''}</div>`;
+    r.terms.length ? `<div class="mono" style="color:var(--ink);letter-spacing:.5px">${esc(r.terms.join(' · '))}</div>` : ''}${
+    r.bonus ? `<div style="border-top:1.5px solid var(--ink);margin-top:10px;padding-top:9px;font-size:16px;font-weight:700">${esc(bonusLine(r.bonus))}</div>` : ''}</div>`;
 }
 
 function notFound() {
