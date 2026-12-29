@@ -10,7 +10,8 @@
 import { resolveMx, resolve4 } from 'node:dns/promises';
 import { query, logEvent } from '../lib/db.js';
 import { esc } from '../lib/html.js';
-import { FROM_EMAIL, CITIES } from '../lib/config.js';
+import { FROM_EMAIL, CITIES, EVENTS } from '../lib/config.js';
+import { bigSpender, BONUS_LABEL } from '../lib/bonus.js';
 import { slackRestaurantSignup } from '../lib/slack.js';
 
 const NOTIFY_TO = ['carol@getbitebook.com'];
@@ -142,6 +143,9 @@ async function track(req, res) {
   if (!sid || !TRACK_STAGES.includes(stage)) return res.status(400).json({ ok: false });
   const city = String(b.city || '').slice(0, 30);
   const ref = String(b.ref || '').slice(0, 200);
+  // Which form: the page address the visitor came in on isn't the event, so read the page they're on
+  const from = String(req.headers.referer || '');
+  const eventLabel = /\/reserve\/coffee/.test(from) ? 'Espresso Yourself' : /\/reserve\/monthly/.test(from) ? 'Lunch & Later' : /\/reserve(\?|$)/.test(from) ? 'Wing Month' : '';
   const fields = {};
   if (b.fields && typeof b.fields === 'object') for (const [k] of PARTIAL_FIELDS) fields[k] = String(b.fields[k] ?? '').trim().slice(0, 200);
 
@@ -166,7 +170,7 @@ async function track(req, res) {
   const rows = filled.map(([k, label]) =>
     `<tr><td style="padding:6px 10px 6px 0;color:#5E5246;white-space:nowrap;vertical-align:top">${esc(label)}</td><td style="padding:6px 0">${esc(fields[k])}</td></tr>`).join('');
   const html = `<div style="font-family:Helvetica,Arial,sans-serif;color:#1F1A15;font-size:15px;line-height:1.5">
-<p style="margin:0 0 12px">Someone started the Wing Month "save your spot" form but left before submitting. Here's what they typed:</p>
+<p style="margin:0 0 12px">Someone started ${eventLabel ? `the ${esc(eventLabel)}` : 'a'} "save your spot" form but left before submitting. Here's what they typed:</p>
 <table cellpadding="0" cellspacing="0" style="border-collapse:collapse">${rows}</table>
 <p style="margin:16px 0 0;color:#5E5246">They may still come back and finish. If they don't, this is enough to reach out.</p></div>`;
   const text = ['Someone started the save-your-spot form but left before submitting:', '', ...filled.map(([k, label]) => `${label}: ${fields[k]}`)].join('\n');
@@ -247,7 +251,7 @@ function splitDetails(s) {
   const parts = String(s || '').split('|').map((x) => x.trim()).filter(Boolean);
   const best = parts.find((x) => /^best time to reach:/i.test(x));
   // "Big spender perk: ..." (Feb sign-ups, Dec 21) isn't part of the main deal
-  return { deal: parts.filter((x) => x !== best && !/^big spender perk:/i.test(x)).join(' '), bestTime: best ? best.replace(/^best time to reach:\s*/i, '') : '' };
+  return { deal: parts.filter((x) => x !== best && !BONUS_LABEL.test(x)).join(' '), bestTime: best ? best.replace(/^best time to reach:\s*/i, '') : '' };
 }
 
 export function restaurantWelcome(v) {
@@ -287,6 +291,43 @@ ${p('Talk soon,<br>Will<br>Owner, BiteBook<br><a href="' + SITE + '">getbitebook
     'Questions in the meantime? Just reply to this email.', '',
     'Talk soon,', 'Will', 'Owner, BiteBook', 'getbitebook.com',
   ].join('\n');
+  return { subject, html, text };
+}
+
+// Welcome email for every event after Wing Month (wording: Sam, Dec 29). The event's name and dates come from
+// lib/config.js, so the next event needs no change here. An event that isn't set up there yet still gets the email,
+// named as the sign-up form writes it ("Taco Tour — March 2027 (spot reserved)"), without exact dates.
+export function eventWelcome(v) {
+  const has = !!String(v.primaryName || '').trim();
+  const first = has ? firstNameOf(v.primaryName) : '';
+  const ev = Object.values(EVENTS).find((e) => String(v.event).toLowerCase().includes(e.name.toLowerCase()));
+  const [rawName, rest = ''] = String(v.event || '').split(/\s+[—–-]\s+/);
+  const name = ev?.name || rawName.replace(/\s*\(.*?\)/g, '').trim();
+  const fmt = (ymd, o) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...o }).format(new Date(`${ymd}T12:00:00Z`));
+  const long = { month: 'long', day: 'numeric' };
+  const month = ev ? fmt(ev.startDate, { month: 'long' }) : (rest.match(/^[A-Za-z]+/)?.[0] || '');
+  const sameMonth = ev && ev.startDate.slice(0, 7) === ev.endDate.slice(0, 7);
+  const runs = ev ? `It runs ${fmt(ev.startDate, long)} to ${sameMonth ? Number(ev.endDate.slice(8)) : fmt(ev.endDate, long)}, and we're excited to have you.` : "We're excited to have you.";
+  const { deal } = splitDetails(v.couponDetails);
+  const bonus = bigSpender(v.couponDetails);
+  const how = { phone: 'call', text: 'text', email: 'email' }[String(v.primaryMethod || '').toLowerCase()];
+  const reach = how ? `We'll ${how} you` : "We'll reach out";
+  const subject = `You're in for ${month || name}${has ? `, ${first}` : ''}!`;
+  const plus = bonus ? `Plus, spend $${bonus.min}+ and get ${/^(\$|[A-Z]{2})/.test(bonus.text) ? bonus.text : bonus.text.charAt(0).toLowerCase() + bonus.text.slice(1)}.` : '';
+  const lines = [
+    `Hi ${has ? first : 'there'},`,
+    `Thanks for signing up ${v.restaurantName} for ${name}. ${runs}`,
+    ...(deal ? [['Your deal', deal, plus], `It isn't final yet. ${reach} to confirm it and answer any questions.`]
+      : [`${reach} to pick your deal together and answer any questions.`]),
+    `Before ${ev ? fmt(ev.startDate, long) : 'it starts'}, we'll send you a one-page guide that shows your staff how it all works.`,
+    "What would help most right now is photos and video we can work with. Raw, original clips with no text on them are best, since we do the editing on our end. Phone footage is great. Just reply with a few, plus your logo, and we'll start promoting you.",
+    'Will',
+  ];
+  // Plain on purpose, like a normal email from Will, so Gmail files it in the main inbox
+  const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#222">
+${lines.map((l) => `<p style="margin:0 0 14px">${Array.isArray(l) ? `<b>${esc(l[0])}</b><br>${l.slice(1).filter(Boolean).map(esc).join('<br>')}` : esc(l)}</p>`).join('\n')}
+</div>`;
+  const text = lines.map((l) => (Array.isArray(l) ? l.filter(Boolean).join('\n') : l)).join('\n\n');
   return { subject, html, text };
 }
 
@@ -341,10 +382,10 @@ export default async function handler(req, res) {
     await slackRestaurantSignup(v, { spot }); // #restaurants (no-op until SLACK_RESTAURANTS_WEBHOOK is set)
     await logEvent('signup_notify', { key, sid, placeId: v.googlePlaceId || null, status: r.status, id: out.id || null, error: r.ok ? null : JSON.stringify(out).slice(0, 200) });
 
-    // Welcome email to the restaurant (Wing Month sign-ups only)
-    if (SEND_RESTAURANT_WELCOME && /wing/i.test(v.event) && EMAIL_RE.test(v.primaryEmail)) {
+    // Welcome email to the restaurant: Wing Month's own version, eventWelcome for every other event
+    if (SEND_RESTAURANT_WELCOME && v.event && EMAIL_RE.test(v.primaryEmail)) {
       try {
-        const w = restaurantWelcome(v);
+        const w = /wing/i.test(v.event) ? restaurantWelcome(v) : eventWelcome(v);
         const wr = await fetch('https://api.resend.com/emails', {
           method: 'POST',
           headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
