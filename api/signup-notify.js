@@ -308,18 +308,21 @@ export function eventWelcome(v) {
   const month = ev ? fmt(ev.startDate, { month: 'long' }) : (rest.match(/^[A-Za-z]+/)?.[0] || '');
   const sameMonth = ev && ev.startDate.slice(0, 7) === ev.endDate.slice(0, 7);
   const runs = ev ? `It runs ${fmt(ev.startDate, long)} to ${sameMonth ? Number(ev.endDate.slice(8)) : fmt(ev.endDate, long)}, and we're excited to have you.` : "We're excited to have you.";
+  // No month in the name = an ongoing spot (Will, Dec 30). Its email has no dates and says how to change or stop.
+  const ongoing = !/\b20\d\d\b/.test(String(v.event || ''));
   const { deal } = splitDetails(v.couponDetails);
   const bonus = bigSpender(v.couponDetails);
   const how = { phone: 'call', text: 'text', email: 'email' }[String(v.primaryMethod || '').toLowerCase()];
   const reach = how ? `We'll ${how} you` : "We'll reach out";
-  const subject = `You're in for ${month || name}${has ? `, ${first}` : ''}!`;
+  const subject = ongoing ? `Thanks for joining BiteBook${has ? `, ${first}` : ''}!` : `You're in for ${month || name}${has ? `, ${first}` : ''}!`;
   const plus = bonus ? `Plus, spend $${bonus.min}+ and get ${/^(\$|[A-Z]{2})/.test(bonus.text) ? bonus.text : bonus.text.charAt(0).toLowerCase() + bonus.text.slice(1)}.` : '';
   const lines = [
     `Hi ${has ? first : 'there'},`,
-    `Thanks for signing up ${v.restaurantName} for ${name}. ${runs}`,
+    ongoing ? `Thanks for adding ${v.restaurantName} to BiteBook. We're excited to have you.` : `Thanks for signing up ${v.restaurantName} for ${name}. ${runs}`,
     ...(deal ? [['Your deal', deal, plus], `It isn't final yet. ${reach} to confirm it and answer any questions.`]
       : [`${reach} to pick your deal together and answer any questions.`]),
-    `Before ${ev ? fmt(ev.startDate, long) : 'it starts'}, we'll send you a one-page guide that shows your staff how it all works.`,
+    ...(ongoing ? ['People can use your deal once a month, and it refreshes on the 1st. You can change it, pause it or stop anytime. Just reply to this email.'] : []),
+    `Before ${ev && (!ongoing || new Date().toISOString().slice(0, 10) < ev.startDate) ? fmt(ev.startDate, long) : ongoing ? 'your deal goes live' : 'it starts'}, we'll send you a one-page guide that shows your staff how it all works.`,
     "What would help most right now is photos and video we can work with. Raw, original clips with no text on them are best, since we do the editing on our end. Phone footage is great. Just reply with a few, plus your logo, and we'll start promoting you.",
     'Will',
   ];
