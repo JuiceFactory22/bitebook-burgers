@@ -157,10 +157,11 @@ async function route(req, res) {
     res.setHeader('Cache-Control', 'no-store');
     return res.redirect(302, dest);
   }
-  if (op === 'unsub') {
+  if (op === 'unsub' || op === 'unsub7') { // unsub7 = the day 7 restaurant email (lib/day7.js)
     // Unsubscribe link in follow-up emails (lib/nurture.js): ?p=<coupon id>&t=<signature>. POST = mail apps' one-click.
-    const { unsubscribe } = await import('../lib/nurture.js');
-    const ok = await unsubscribe(req.query.p, req.query.t);
+    const ok = op === 'unsub7'
+      ? await (await import('../lib/day7.js')).day7Unsubscribe(req.query.p, req.query.t)
+      : await (await import('../lib/nurture.js')).unsubscribe(req.query.p, req.query.t);
     if (req.method === 'POST') return res.status(ok ? 200 : 400).end();
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     const msg = ok
