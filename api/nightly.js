@@ -129,6 +129,15 @@ export default async function handler(req, res) {
     if (out.error) await logEvent('day7_failed', { error: out.error.slice(0, 300) });
     return res.status(out.error ? 500 : 200).json(out);
   }
+  // "Your deal is confirmed" message when a restaurant's sheet row turns Confirmed (lib/confirm.js). Every 10 minutes.
+  // Sends nothing until it's switched on. Admin: add &dry=1 to see who would get what without sending or saving.
+  if (req.query.job === 'confirm') {
+    if (!fromCron && !admin) return res.status(401).json({ error: 'Not authorized' });
+    const { runConfirmations } = await import('../lib/confirm.js');
+    const out = await runConfirmations({ dryRun: admin && req.query.dry === '1' }).catch((e) => ({ error: String(e.message || e) }));
+    if (out.error) await logEvent('deal_confirm_failed', { error: out.error.slice(0, 300) });
+    return res.status(out.error ? 500 : 200).json(out);
+  }
   if (req.query.job === 'nurture') {
     // A separate key that can only start the follow-up run (it can't do anything else on the site)
     const runKey = process.env.NURTURE_RUN_KEY || '';
